@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Payment schedules — Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
+   padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:860px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+ .tplhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .tplhead .nm{font-size:16px;font-weight:800;flex:1;min-width:200px}
+ .badge{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 10px}
+ .badge.def{background:#e8f5ee;color:var(--brand)}
+ .badge.warn{background:#fde8e8;color:var(--red)}
+ .stlist{margin:10px 0 2px;border-top:1px solid var(--line)}
+ .strow{display:flex;gap:10px;align-items:baseline;padding:7px 2px;border-bottom:1px solid #f0f3f7;font-size:13.5px;flex-wrap:wrap}
+ .strow .sb{flex:0 0 auto;background:var(--bg);color:var(--muted);font-size:10.5px;font-weight:600;border-radius:5px;padding:2px 7px}
+ .strow .sn{font-weight:700;min-width:140px}
+ .strow .sv{color:var(--muted)}
+ .strow.grant .sn,.strow.grant .sv{color:#8a8a8a}
+ .iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:#fff;
+   border:1px solid #cfd6df;border-radius:6px;cursor:pointer;font-size:14px;line-height:1;color:#4a5564;padding:0;font-weight:700}
+ .iconbtn:hover{background:#eef1f5}
+ .iconbtn.del:hover{border-color:#e7a5a5;color:var(--red)}
+ .iconbtn.del.armed,.iconbtn.del.armed:hover{background:#e02b20;border-color:#e02b20;color:#fff}
+ details.dots{position:relative}
+ details.dots>summary{list-style:none}
+ details.dots>summary::-webkit-details-marker{display:none}
+ .dotsmenu{position:absolute;right:0;top:34px;z-index:25;background:#fff;border:1px solid var(--line);
+   border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;width:190px}
+ .dotsmenu form{margin:0}
+ .pmi{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;font-size:13.5px;
+   border-radius:6px;cursor:pointer;color:var(--ink)}
+ .pmi:hover{background:#eef1f5}
+ .note{background:#fff8e8;border:1px solid #f0d9ad;color:#6b4e00;border-radius:10px;padding:12px 14px;
+   font-size:13.5px;margin-bottom:14px}
+ .empty{color:var(--muted)}
+ h1{font-size:17px;margin:0}
+</style></head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px">
+    <a class="btn ghost" href="/sm8/addon?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to proposals</a>
+    <h1>Settings — Payment schedules</h1>
+  </div>
+  <form method="post" action="/sm8/addon/org/schedules/new">{{ ctx() }}
+    <button class="btn add" type="submit">＋ Add payment schedule</button>
+  </form>
+</header>
+
+<div class="wrap">
+  {% if not tpls|selectattr('is_default')|list %}
+  <div class="note">No default set — new quotes follow the company policy
+    (50% deposit on quotes over £1,000, otherwise full payment on completion)
+    until you mark a template as default.</div>
+  {% endif %}
+
+  {% for t in tpls %}
+  <div class="card">
+    <div class="tplhead">
+      <span class="nm">{{ t.name }}</span>
+      {% if t.is_default %}<span class="badge def">Default</span>{% endif %}
+      {% if t.warning %}<span class="badge warn" title="{{ t.warning }}">⚠ {{ t.warning }}</span>{% endif %}
+      <a class="btn ghost" href="/sm8/addon/org/schedules/{{ t.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Edit</a>
+      <details class="dots">
+        <summary class="iconbtn" title="More">…</summary>
+        <div class="dotsmenu">
+          {% if not t.is_default %}
+          <form method="post" action="/sm8/addon/org/schedules/default">{{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}"><button class="pmi">★ Set as default</button></form>
+          {% else %}
+          <form method="post" action="/sm8/addon/org/schedules/default">{{ ctx() }}<input type="hidden" name="template_id" value="0"><button class="pmi">↩ Revert to company policy (no default)</button></form>
+          {% endif %}
+          <form method="post" action="/sm8/addon/org/schedules/duplicate">{{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}"><button class="pmi">⧉ Duplicate</button></form>
+        </div>
+      </details>
+      {% if not t.is_default %}
+      <form method="post" action="/sm8/addon/org/schedules/delete" style="margin:0">{{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}"><button class="iconbtn del" title="Delete">✕</button></form>
+      {% endif %}
+    </div>
+    <div class="stlist">
+      {% for s in t.stages %}
+      <div class="strow{% if s.is_grant %} grant{% endif %}">
+        <span class="sb">{{ loop.index }}/{{ t.stages|length }}</span>
+        <span class="sn">{{ s.name }}{% if s.is_grant %} (grant){% endif %}</span>
+        <span class="sv">{{ s.basis }}</span>
+      </div>
+      {% else %}<div class="strow"><span class="empty">No stages yet — Edit to add some.</span></div>{% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card empty">No payment-schedule templates yet — add one above.</div>
+  {% endfor %}
+</div>
+
+<script>
+document.addEventListener('click',function(e){
+  const b=e.target.closest('button.iconbtn.del');
+  if(!b){
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title='Delete';});
+    return;
+  }
+  if(!b.classList.contains('armed')){
+    e.preventDefault();e.stopPropagation();
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title='Delete';});
+    b.classList.add('armed');b.title='Click again to delete';
+    clearTimeout(b._disarm);
+    b._disarm=setTimeout(()=>{b.classList.remove('armed');b.title='Delete';},10000);
+  }else{clearTimeout(b._disarm);}
+},true);
+document.addEventListener('click',e=>{
+  if(!e.target.closest('details.dots'))document.querySelectorAll('details.dots').forEach(o=>o.open=false);
+});
+</script>
+</body></html>

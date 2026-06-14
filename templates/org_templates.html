@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Quote templates — Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
+   padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:860px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+ .tplhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ input{padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:14px;background:#fff;font-family:inherit}
+ .nm{font-size:15px;font-weight:800;flex:1;min-width:220px;border:none;border-bottom:1px solid transparent;padding-left:0}
+ .nm:focus{outline:none;border-bottom-color:var(--line)}
+ .meta{color:var(--muted);font-size:12.5px;flex-basis:100%}
+ .iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:#fff;
+   border:1px solid #cfd6df;border-radius:6px;cursor:pointer;font-size:14px;line-height:1;color:#4a5564;padding:0;font-weight:700}
+ .iconbtn:hover{background:#eef1f5}
+ .iconbtn.del:hover{border-color:#e7a5a5;color:var(--red)}
+ .iconbtn.del.armed,.iconbtn.del.armed:hover{background:#e02b20;border-color:#e02b20;color:#fff}
+ .empty{color:var(--muted)}
+ .note{background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;border-radius:10px;padding:12px 14px;
+   font-size:13.5px;margin-bottom:14px}
+ h1{font-size:17px;margin:0}
+</style></head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px">
+    <a class="btn ghost" href="/sm8/addon?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to proposals</a>
+    <h1>Settings — Quote templates</h1>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <form method="post" action="/sm8/addon/org/settings/expiry" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      {{ ctx() }}
+      <div><label style="display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px">Quote defaults — new quotes are valid for</label>
+        <input type="number" name="days" value="{{ expiry_days }}" min="1" max="365" style="width:90px"> <b>days</b></div>
+      <button class="btn ghost" type="submit">Save</button>
+      <span style="color:var(--muted);font-size:12.5px">Applies to quotes created from now on; you can
+        still change any quote’s own date in its builder or Preview &amp; Send.</span>
+    </form>
+  </div>
+
+  <div class="note">Templates are saved from a quote: open it, go to <b>Preview &amp; Send → Other
+    options → Save as template</b>. New quotes start from them via the Start-a-new-proposal list.
+    To change a template’s content, create a quote from it, edit, and save it again (then delete
+    the old copy here). Titles and text can carry merge tags like &lt;Name&gt; and
+    &lt;install-address&gt; — they fill in from the job automatically.</div>
+
+  {% for t in tpls %}
+  <div class="card">
+    <div class="tplhead">
+      <form method="post" action="/sm8/addon/org/templates/rename" style="flex:1;display:flex;min-width:220px">
+        {{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}">
+        <input class="nm" name="name" value="{{ t.name }}" title="Rename (saves on change)">
+      </form>
+      <form method="post" action="/sm8/addon/org/templates/delete" style="margin:0">
+        {{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}">
+        <button class="iconbtn del" title="Delete">✕</button>
+      </form>
+      <form method="post" action="/sm8/addon/org/templates/schedule" style="margin:0">
+        {{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}">
+        <select name="schedule_template_id" onchange="this.form.submit()"
+                title="Payment schedule new quotes from this template start with"
+                style="border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:12.5px;max-width:220px">
+          <option value="0">Schedule: org default / policy</option>
+          {% for s in schedules %}
+          <option value="{{ s.id }}"{% if t.schedule_template_id == s.id %} selected{% endif %}>Schedule: {{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <span class="meta">{{ t.n_items }} item(s){% if t.title %} · default title: “{{ t.title }}”{% endif %}
+        · prices shown: {{ t.price_display }} · saved {{ t.created_at|ukdate }}</span>
+    </div>
+  </div>
+  {% else %}
+  <div class="card empty">No saved templates yet — open a quote and use Preview &amp; Send → Save as template.</div>
+  {% endfor %}
+</div>
+
+<script>
+// rename saves in the background — no page reload to swallow clicks
+document.querySelectorAll('input.nm').forEach(inp=>{
+  inp.addEventListener('change',()=>{
+    fetch(inp.form.action,{method:'POST',body:new FormData(inp.form)}).catch(()=>{});
+  });
+});
+document.addEventListener('click',function(e){
+  const b=e.target.closest('button.iconbtn.del');
+  if(!b){
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title='Delete';});
+    return;
+  }
+  if(!b.classList.contains('armed')){
+    e.preventDefault();e.stopPropagation();
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title='Delete';});
+    b.classList.add('armed');b.title='Click again to delete';
+    clearTimeout(b._disarm);
+    b._disarm=setTimeout(()=>{b.classList.remove('armed');b.title='Delete';},10000);
+  }else{clearTimeout(b._disarm);}
+},true);
+</script>
+</body></html>

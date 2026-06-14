@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment automation — Proposals</title>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--brand:#1a7f37;--accent:#0e5a8a;--warn:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+ .wrap{max-width:880px;margin:0 auto;padding:18px}
+ h1{font-size:20px;margin:0 0 4px}
+ .lead{color:var(--muted);font-size:13px;margin:0 0 16px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 16px}
+ .card h2{font-size:15px;margin:0 0 12px}
+ .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+ label{font-size:13px}
+ .pill{display:inline-block;border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700}
+ .pill.on{background:#e8f5ee;color:var(--brand)} .pill.off{background:#f3f4f6;color:var(--muted)}
+ .pill.warn{background:#fdeceb;color:var(--warn)}
+ .pill.test{background:#fff7ed;color:#9a3412}
+ .banner{background:#e8f5ee;color:var(--brand);border-radius:8px;padding:8px 12px;font-weight:600;margin:0 0 14px}
+ .notice{background:#fff7ed;border:1px solid #f0d9ad;color:#7c4a03;border-radius:8px;padding:10px 12px;margin:0 0 14px;font-size:13px}
+ input[type=number]{width:64px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font:inherit}
+ select{padding:6px 8px;border:1px solid var(--line);border-radius:7px;font:inherit;background:#fff}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer}
+ .btn.primary{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+ .btn.send{background:var(--accent);color:#fff}
+ .sw{position:relative;display:inline-block;width:46px;height:26px}
+ .sw input{opacity:0;width:0;height:0}
+ .sl{position:absolute;inset:0;background:#cbd5e1;border-radius:26px;transition:.2s;cursor:pointer}
+ .sl:before{content:"";position:absolute;height:20px;width:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+ .sw input:checked+.sl{background:var(--brand)} .sw input:checked+.sl:before{transform:translateX(20px)}
+ table{width:100%;border-collapse:collapse;font-size:13px}
+ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+ th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+ .q{font-weight:700;margin:18px 0 4px;font-size:14px}
+ .st-paid{color:var(--brand);font-weight:700} .st-sent{color:var(--accent);font-weight:700} .st-pending{color:var(--muted)}
+ .amt{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+ .muted{color:var(--muted)} .grant{color:var(--muted);font-style:italic}
+ .help{font-size:12px;color:var(--muted);margin-top:4px}
+</style></head>
+<body><div class="wrap">
+  <h1>Payment automation</h1>
+  <p class="lead">Control how staged payments are requested for accepted quotes. Deposits on
+     acceptance are handled on the acceptance page; the stages below are the later payments.</p>
+
+  {% if saved %}<div class="banner">✓ Saved.</div>{% endif %}
+  <div id="sendMsg" style="display:none;border-radius:8px;padding:8px 12px;font-weight:600;margin:0 0 14px"></div>
+
+  {% if not stripe_ok %}
+  <div class="notice"><b>Online card payments are off.</b> Add your Stripe key to
+     <code>/etc/proposals.env</code> and restart the app to enable links (see
+     <code>DEPOSITS_STRIPE.md</code>). Until then nothing can be charged.</div>
+  {% elif test_mode %}
+  <div class="notice"><b>Stripe TEST mode</b> — no real money will be taken.</div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Master settings</h2>
+    <form method="post" action="/sm8/addon/payments/settings">
+      <input type="hidden" name="s" value="{{ s_tok }}">
+      <div class="row" style="margin-bottom:12px">
+        <span class="sw"><input type="checkbox" id="auto" name="automation" {{ 'checked' if automation }}><label class="sl" for="auto"></label></span>
+        <label for="auto"><b>Automatic sending</b> —
+          <span id="autoPill" class="pill {{ 'on' if automation else 'off' }}">{{ 'ON' if automation else 'OFF' }}</span>
+          when on, due stages set to “Automatic” are emailed to the customer with no approval.</label>
+      </div>
+      <div class="row">
+        <label>Advance payment default: <input type="number" name="advance_days" value="{{ advance_days }}" min="0" max="90"> days before start</label>
+        <label>Final balance default: <input type="number" name="final_days" value="{{ final_days }}" min="0" max="90"> days before final day</label>
+        <button class="btn primary" type="submit">Save settings</button>
+      </div>
+      <div class="help">Defaults are seeded onto new stages of that type; you can still override the timing per stage below.</div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Accepted quotes &amp; stages</h2>
+    {% if not quotes %}<p class="muted">No accepted quotes yet.</p>{% endif %}
+    {% for q in quotes %}
+      <div class="q">Quote #{{ q.number }} · {{ q.customer }}{% if q.job %} · job {{ q.job }}{% endif %}</div>
+      <table>
+        <thead><tr><th>Stage</th><th>Amount</th><th>Trigger</th><th>Auto</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for st in q.stages %}
+          <tr>
+            <td>{{ st.name }}{% if st.is_grant %} <span class="grant">(grant)</span>{% endif %}</td>
+            <td class="amt">£{{ '%.2f'|format(st.amount) }}</td>
+            {% if st.is_grant %}
+              <td colspan="3" class="grant">info-only — not collected</td><td></td>
+            {% else %}
+            <td>
+              <form method="post" action="/sm8/addon/payments/stage/{{ st.id }}/trigger" class="row" style="gap:6px">
+                <input type="hidden" name="s" value="{{ s_tok }}">
+                <select name="trigger">
+                  {% for key,label,needs_offset,help in triggers %}
+                  <option value="{{ key }}" {{ 'selected' if st.trigger==key }}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <input type="number" name="offset" value="{{ st.offset }}" min="0" max="90" title="days before">
+                <label class="muted" style="font-size:12px"><input type="checkbox" name="auto" {{ 'checked' if st.auto }}> auto</label>
+                <button class="btn ghost" type="submit">Set</button>
+              </form>
+            </td>
+            <td>{{ 'Yes' if st.auto else 'No' }}</td>
+            <td class="st-{{ st.status }}">{{ st.status }}</td>
+            <td>
+              {% if st.status != 'paid' and st.amount > 0 %}
+              <button class="btn send" data-stage="{{ st.id }}" data-name="{{ st.name }}">Send now</button>
+              {% endif %}
+            </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% endfor %}
+  </div>
+  <p class="muted" style="font-size:12px">Triggers: deposit = on acceptance · advance = days before the first
+     scheduled diary date · final balance = days before the last scheduled diary date · or on job completion.
+     A stage marked not-auto waits for “Send now”.</p>
+</div>
+<script>
+const STOK = {{ s_tok|tojson }};
+var _ap=document.getElementById('autoPill'),_ac=document.getElementById('auto');
+if(_ap&&_ac)_ac.addEventListener('change',function(){_ap.textContent=_ac.checked?'ON':'OFF';_ap.className='pill '+(_ac.checked?'on':'off');});
+function sendMsg(text,ok){var m=document.getElementById('sendMsg');if(!m)return;m.textContent=text;m.style.display='block';m.style.background=ok?'#e8f5ee':'#fdeceb';m.style.color=ok?'#1a7f37':'#b42318';}
+document.querySelectorAll('button.send').forEach(function(b){
+  b.addEventListener('click',async function(){
+    if(b.dataset.armed!=='1'){              // first click arms it (inline, non-blocking)
+      b.dataset.armed='1';b.textContent='Confirm send?';
+      b._t=setTimeout(function(){b.dataset.armed='';b.textContent='Send now';},4000);
+      return;
+    }
+    clearTimeout(b._t);b.dataset.armed='';b.disabled=true;b.textContent='Sending…';
+    try{
+      const r=await fetch('/sm8/addon/stage/send/'+b.dataset.stage,{method:'POST',body:new URLSearchParams({s:STOK})});
+      const j=await r.json();
+      sendMsg((j.ok?'✓ Sent: ':'✕ Not sent: ')+j.message+' ('+b.dataset.name+')',j.ok);
+      if(j.ok){setTimeout(function(){location.reload();},900);return;}
+    }catch(e){sendMsg('✕ Error: '+e,false);}
+    b.disabled=false;b.textContent='Send now';
+  });
+});
+</script>
+</body></html>

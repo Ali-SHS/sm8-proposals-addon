@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Accepted — Proposal{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="banner">✓ Quote #{{ p.number }} accepted — thank you, {{ signature }}.</div>
+  <div class="head">
+    <h1>{{ p.title }}</h1>
+    <div class="sub">Accepted for £{{ totals.total|money }} · a confirmation and PDF have been saved to your job.</div>
+    {% if order_ref %}<div class="sub">Your reference: {{ order_ref }}</div>{% endif %}
+  </div>
+  <div class="actions" style="text-align:center;padding:28px 36px 30px">
+    <p style="color:var(--muted);font-size:14px">We'll be in touch to arrange the works. The deposit
+    details are on your PDF copy below.</p>
+    {% if deposits_enabled and deposit_due_now(schedule) > 0 %}
+    <a class="btn accept" href="/p/{{ token }}/deposit" style="margin-bottom:14px">Pay your £{{ '%.2f'|format(deposit_due_now(schedule)) }} deposit →</a><br>
+    {% endif %}
+    <a class="btn pdf" href="/p/{{ token }}/pdf" target="_blank">⤓ Download your accepted quote (PDF)</a>
+    <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay 💳 View your payments &amp; receiptsamp; download</a>
+  </div>
+  {% if schedule %}<div class="terms">
+    <h4>Payment schedule</h4>
+    <div class="sched">
+      {% for s in schedule.rows %}
+      <div class="srow{% if s.is_grant %} grant{% endif %}">
+        <span class="sbadge">{{ loop.index }}/{{ schedule.rows|length }}</span>
+        <span class="sname">{{ s.name }}</span>
+        <span class="samt">£{{ s.amount|money }}</span>
+        {% if s.description %}<div class="sdesc">{{ s.description }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="srow stot"><span class="sname">Total</span>
+        <span class="samt">£{{ schedule.total|money }}</span></div>
+    </div>
+  </div>{% endif %}
+  <div class="foot">{{ company.name }} · {{ company.web }} · {{ company.phone }}</div>
+</div>
+{% endblock %}

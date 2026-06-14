@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Preview &amp; Send — Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+// Inline two-click confirm for destructive office actions (replaces native
+// confirm(), which a cross-origin iframe / automation can't operate reliably).
+document.querySelectorAll('form[data-confirm]').forEach(function(fm){
+  var btn=fm.querySelector('[type=submit]'); var orig=btn?btn.textContent:'';
+  fm.addEventListener('submit',function(e){
+    if(fm.dataset.armed==='1')return;                 // second submit -> allow
+    e.preventDefault(); fm.dataset.armed='1';
+    if(btn)btn.textContent=fm.dataset.confirm||'Click again to confirm';
+    fm._t=setTimeout(function(){fm.dataset.armed='';if(btn)btn.textContent=orig;},4000);
+  });
+});
+
+ // Keep the ServiceM8 add-on window sized for the split view; no-op outside SM8.
+ var client; try { client = SMClient.init(); client.resizeWindow(1180, 700); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;
+   gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .shell .hl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .shell .hr{display:flex;align-items:center;gap:14px}
+ .shell .grandlbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+ .shell .grand{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.primary{background:var(--blue);color:#fff}
+ .btn.send{background:var(--brand);color:#fff;padding:12px 22px;font-size:15px;width:100%;text-align:center}
+ .btn.send[disabled]{background:#a8b3c0;cursor:not-allowed}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .statuschip{font-size:11px;font-weight:700;border-radius:20px;padding:3px 11px;text-transform:capitalize;background:#eef0f2;color:#555}
+ .statuschip.sent{background:#fff3e0;color:#b26a00}.statuschip.viewed{background:#e7f0fb;color:var(--accent)}
+ .statuschip.accepted{background:#e8f5ee;color:var(--brand)}.statuschip.declined{background:#fde8e8;color:var(--red)}
+ .split{display:flex;gap:16px;max-width:1280px;margin:0 auto;padding:16px;align-items:flex-start}
+ .doc{flex:1;min-width:0;position:sticky;top:62px}
+ .doc iframe{width:100%;height:calc(100vh - 110px);min-height:480px;border:1px solid var(--line);border-radius:12px;background:#fff}
+ .doc .docnote{font-size:11.5px;color:var(--muted);margin-top:6px;text-align:center}
+ .panel{flex:0 0 380px;display:flex;flex-direction:column;gap:14px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+ h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 10px}
+ label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+ input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:#fff;font-family:inherit}
+ textarea{resize:vertical;min-height:96px}
+ .frow{margin-bottom:10px}
+ .frow2{display:flex;gap:10px}.frow2>div{flex:1}
+ .gate{border-radius:10px;padding:12px 14px;font-size:13.5px}
+ .gate.ok{background:#e8f5ee;border:1px solid #bfe3cd;color:#155e35;font-weight:700}
+ .gate.bad{background:#fde8e8;border:1px solid #f3c0c0;color:var(--red)}
+ .gate.bad ul{margin:6px 0 0;padding-left:18px}
+ .gate.bad li{margin:3px 0}
+ input.fielderr{border-color:var(--red);outline:1px solid var(--red)}
+ .sentbanner{background:#e8f5ee;border:1px solid #bfe3cd;color:#155e35;border-radius:10px;padding:12px 14px;font-size:14px;font-weight:700}
+ .lastsent{font-size:12.5px;color:var(--muted)}
+ .lockmsg{background:#fff3e0;border:1px solid #f0d9ad;color:#8a5a00;border-radius:10px;padding:12px 14px;font-size:13.5px}
+ .err{background:#fde8e8;border:1px solid #f3c0c0;color:var(--red);border-radius:10px;padding:12px 14px;font-size:13.5px}
+ .minor{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ .minor form{margin:0;flex:1}
+ .linklike{background:none;border:none;color:var(--muted);font-size:12.5px;text-decoration:underline;cursor:pointer;padding:4px 0}
+ details.behalf{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+ details.behalf>summary{list-style:none;cursor:pointer;color:var(--muted);font-size:12.5px;text-decoration:underline}
+ details.behalf>summary::-webkit-details-marker{display:none}
+ .behalfnote{font-size:12px;color:var(--muted);margin:8px 0 10px}
+ @media(max-width:900px){.split{flex-direction:column}.panel{flex:1;width:100%}.doc{position:static;width:100%}.doc iframe{height:54vh}}
+</style></head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+
+<header class="shell">
+  <div class="hl">
+    <a class="btn ghost" href="/sm8/addon/edit/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to builder</a>
+    <strong>Preview &amp; Send — Quote #{{ p.number }}</strong>
+    <span class="statuschip {{ p.status }}">{{ p.status }}</span>
+  </div>
+  <div class="hr">
+    <span class="grandlbl">Total inc VAT</span>
+    <span class="grand">£{{ totals.total|money }}</span>
+  </div>
+</header>
+
+<div class="split">
+  <div class="doc">
+    <iframe id="docFrame" src="/p/{{ p.public_token }}?preview=1" title="Customer preview"></iframe>
+    <div class="docnote">This is exactly what {{ p.customer_name or 'the customer' }} will see. Preview opens don’t count as customer views.</div>
+  </div>
+
+  <div class="panel">
+    {% if sent_now %}
+    <div class="sentbanner">✓ {% if marked %}Marked as sent{% else %}Sent to {{ p.customer_email }}{% endif %} — status updated.</div>
+    {% endif %}
+    {% if accepted_now %}
+    <div class="sentbanner">✓ Accepted on the customer’s behalf — quote locked, billing lines and PDF filed on the ServiceM8 job.</div>
+    {% endif %}
+    {% if tpl_saved %}
+    <div class="sentbanner">✓ Saved to your quote templates as “{{ tpl_saved }}” — it’s now in the Start-a-new-proposal list.</div>
+    {% endif %}
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    {% if locked %}<div class="lockmsg">This proposal has been accepted and is locked — the customer copy is final. Use “Create a variation” in the builder to revise it.</div>{% endif %}
+
+    <div class="card">
+      {% if problems %}
+      <div class="gate bad"><b>Not ready to send yet:</b>
+        <ul>{% for pr in problems %}<li data-code="{{ pr.code }}">{{ pr.message }}</li>{% endfor %}</ul>
+      </div>
+      {% else %}
+      <div class="gate ok">✓ Ready to send</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Send via email</h2>
+      <form method="post" action="/sm8/addon/send/{{ p.id }}" id="sendForm">
+        {{ ctx() }}
+        <div class="frow"><label>For</label>
+          <div style="font-weight:700;font-size:14px;padding:2px 0">{{ p.customer_name or '—' }}</div></div>
+        <div class="frow"><label for="toEmail">To (email)</label>
+          <input id="toEmail" name="to_email" value="{{ p.customer_email or '' }}"
+                 placeholder="customer@example.com" autocomplete="off"
+                 class="{% for pr in problems %}{% if pr.code == 'email' %}fielderr{% endif %}{% endfor %}"
+                 {% if locked %}disabled{% endif %}></div>
+        <div class="frow"><label for="subj">Subject</label>
+          <input id="subj" name="subject" value="Quote #{{ p.number }} from {{ company.name }}" {% if locked %}disabled{% endif %}></div>
+        <div class="frow"><label for="msg">Message</label>
+          <textarea id="msg" name="message" {% if locked %}disabled{% endif %}>Hi {{ p.customer_name }},
+
+Your quote is ready — click the button below to view it online, choose any options, and accept when you’re happy. Any questions, just reply to this email.
+
+Thanks,
+{{ company.name }} · {{ company.phone }}</textarea></div>
+        <div class="frow2">
+          <div><label for="pdsel">Customer sees</label>
+            <select id="pdsel" name="price_display" {% if locked %}disabled{% endif %}>
+              <option value="line"{% if p.price_display=='line' %} selected{% endif %}>Line item prices</option>
+              <option value="subtotals"{% if p.price_display=='subtotals' %} selected{% endif %}>Group subtotals</option>
+              <option value="totals"{% if p.price_display=='totals' %} selected{% endif %}>Totals only</option>
+              <option value="hidden"{% if p.price_display=='hidden' %} selected{% endif %}>Hide all prices</option>
+            </select></div>
+          <div><label for="vu">Valid until</label>
+            <input id="vu" type="date" name="valid_until" value="{{ p.valid_until }}" {% if locked %}disabled{% endif %}></div>
+        </div>
+        <div class="frow" style="margin-top:14px">
+          <button class="btn send" type="submit" id="sendBtn"
+            {% if locked %}disabled{% else %}{% for pr in problems %}{% if pr.code != 'email' %}disabled{% endif %}{% endfor %}{% endif %}>
+            ✉ {% if sent_ev %}Resend via Email{% else %}Send via Email{% endif %}</button>
+        </div>
+        {% if sent_ev and not sent_now %}<div class="lastsent">Last sent {{ sent_ev.at.strftime('%d %b %Y %H:%M') }} — {{ sent_ev.detail }}</div>{% endif %}
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Activity</h2>
+      {% include '_activity.html' %}
+    </div>
+
+    <div class="card">
+      <h2>Other options</h2>
+      <div class="minor">
+        <a class="btn ghost" style="flex:1;text-align:center" href="{{ base_url }}/p/{{ p.public_token }}/preview.pdf" target="_blank">⤓ Save to PDF</a>
+        <a class="btn ghost" style="flex:1;text-align:center" href="{{ base_url }}/p/{{ p.public_token }}?preview=1" target="_blank">Open preview ↗</a>
+      </div>
+      <form method="post" action="/sm8/addon/template/save" style="margin-top:10px;display:flex;gap:6px">
+        {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+        <input name="name" placeholder="Save as template… (name)" value="{{ p.title }}" style="flex:1">
+        <button class="btn ghost" type="submit" title="Snapshot this quote as a reusable template">Save</button>
+      </form>
+      {% if not locked %}
+      <form method="post" action="/sm8/addon/mark-sent/{{ p.id }}" style="margin-top:8px"
+            data-confirm="Click again to mark as sent">
+        {{ ctx() }}<input type="hidden" name="to_email" value="{{ p.customer_email or '' }}">
+        <button class="linklike" type="submit">Mark as sent without emailing…</button>
+      </form>
+      <details class="behalf">
+        <summary>Accept on behalf of the customer…</summary>
+        <p class="behalfnote">Use when {{ p.customer_name or 'the customer' }} has already agreed
+          by phone, email or purchase order. This locks the quote, adds the billing lines to the
+          ServiceM8 job and files the PDF — exactly like an online accept.</p>
+        <form method="post" action="/sm8/addon/accept-behalf/{{ p.id }}"
+              data-confirm="Click again to accept on behalf — cannot be undone">
+          {{ ctx() }}
+          <div class="frow"><label>Customer’s name (who agreed)</label>
+            <input name="customer_name" required value="{{ p.customer_name or '' }}"></div>
+          <div class="frow"><label>Reference <small>(PO number, email, “verbal”…)</small></label>
+            <input name="reference" placeholder="e.g. PO 1234, or phone call 12 Jun"></div>
+          <div class="frow"><label>Note <small>(optional)</small></label>
+            <input name="note" placeholder="e.g. agreed on the phone with Dave"></div>
+          <button class="btn ghost" style="width:100%" type="submit">✓ Accept on behalf</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+// price display / valid-until changes apply immediately (same autosave route as
+// the builder) and refresh the customer preview so what you see is what sends
+const FRAME=document.getElementById('docFrame');
+function saveSetting(){
+  const fd=new FormData();
+  fd.append('proposal_id','{{ p.id }}');
+  fd.append('s',document.querySelector('#sendForm input[name=s]').value);
+  fd.append('price_display',document.getElementById('pdsel').value);
+  const vu=document.getElementById('vu').value; if(vu)fd.append('valid_until',vu);
+  fetch('/sm8/addon/settings',{method:'POST',body:fd,headers:{'X-Proposals-Ajax':'1'}})
+    .then(()=>{FRAME.contentWindow.location.reload();});
+}
+['pdsel','vu'].forEach(id=>{const el=document.getElementById(id);
+  if(el&&!el.disabled)el.addEventListener('change',saveSetting);});
+
+// typing a plausible email clears the red state so Send feels unblocked;
+// the server re-validates on submit either way
+const toEmail=document.getElementById('toEmail');
+if(toEmail)toEmail.addEventListener('input',()=>{
+  if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toEmail.value.trim()))toEmail.classList.remove('fielderr');
+});
+</script>
+</body></html>

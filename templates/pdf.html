@@ -1,0 +1,144 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+ @page{size:A4;margin:14mm 14mm 16mm;
+   @bottom-center{content:"{{ company.legal_name }} · {{ company.web }} · {{ company.phone }}";
+     font-family:"DejaVu Sans",sans-serif;font-size:7.5px;color:#9aa3af}}
+ *{box-sizing:border-box}
+ body{font-family:"DejaVu Sans",Helvetica,Arial,sans-serif;color:#222;font-size:10.5px;line-height:1.5;margin:0}
+
+ /* right details sidebar — floats, reserved column the main copy never enters */
+ .sidebar{float:right;width:30%}
+ .logo{text-align:right;margin-bottom:18px}
+ .logo img{width:158px}
+ .sf{margin-bottom:11px}
+ .sf .lab{color:#9aa3af;font-size:7.5px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
+ .sf .val{font-size:10px;color:#333}
+ .sf .val.b{font-weight:700}
+ .sf .lk{color:#3a9b4e;word-break:break-word}
+
+ /* main column — held clear of the sidebar by margin-right (no overlap, even on flex rows) */
+ .main{margin-right:34%}
+ h1{font-size:21px;font-weight:700;margin:0 0 20px;line-height:1.25}
+
+ .items{border-top:1px solid #e6e6e6}
+ .item{display:flex;border-bottom:1px solid #e6e6e6}
+ .item .d{flex:1;padding:12px 14px 13px 0}
+ .item .d h3{margin:0 0 5px;font-size:12px;font-weight:700}
+ .item .d .desc{color:#444;font-size:10px;white-space:pre-line}
+ .item .b{flex:0 0 84px;background:#f4f5f6;border-left:1px solid #e6e6e6;text-align:right;padding:12px 11px;line-height:1.45}
+ .item .b .q{color:#8a8a8a;font-size:9px}
+ .item .b .a{font-size:11px}
+ .item .d .pack{margin:5px 0 0;padding-left:15px;color:#555;font-size:9.5px}
+ .item .d .pack li{margin:1.5px 0}
+ .sechead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #222;padding:16px 0 5px}
+ .sechead .sn{font-size:8.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#8a8a8a}
+ .sechead .ss{font-size:11px;font-weight:700}
+ .secdesc{color:#555;font-size:10px;margin:6px 0 2px;white-space:pre-line}
+
+ .tot{margin-top:12px}
+ .trow{display:flex;justify-content:flex-end}
+ .trow .lab{align-self:center;text-align:right;padding:7px 13px;font-size:11px}
+ .trow .box{flex:0 0 84px;background:#f4f5f6;border-left:1px solid #e6e6e6;text-align:right;padding:7px 11px;font-size:11px}
+ .trow.grand .lab{font-weight:700;font-size:13.5px}
+ .trow.grand .box{font-weight:700;font-size:13.5px;border-top:2px solid #222;background:#fff;border-left:none;padding-top:9px}
+
+ .note{margin:20px 0 4px;color:#444;font-size:10px}
+ .note p{margin:0 0 7px}
+ .sec{margin-top:14px}
+ .sec h4{font-size:12.5px;font-weight:700;margin:0 0 5px}
+ .sec p{font-size:10px;color:#333;margin:0 0 7px;white-space:pre-line}
+ .acc{margin-top:16px;background:#eaf6ee;border:1px solid #bfe3cd;border-radius:6px;padding:9px 11px;font-size:10px}
+ .psched{margin:6px 0 8px;border-top:1px solid #e6e6e6}
+ .prow{display:flex;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid #e6e6e6;padding:11px 1px}
+ .prow .pbadge{flex:0 0 auto;background:#f4f5f6;color:#8a8a8a;font-size:8px;border-radius:3px;padding:2px 5px;margin-right:10px}
+ .prow .pname{flex:1;font-weight:700;font-size:11px;min-width:120px}
+ .prow .pamt{flex:0 0 auto;font-weight:700;font-size:11px;text-align:right;white-space:nowrap}
+ .prow .pdesc{flex-basis:100%;color:#666;font-size:9px;line-height:1.4;margin:5px 0 0 32px;padding-left:9px;border-left:1.5px solid #d7dbe0}
+ .prow.pgrant .pamt{color:#888}
+ .prow.ptot{background:#f4f5f6;border-bottom:none;border-radius:5px;margin-top:5px;padding:11px 11px}
+ .prow.ptot .pname{font-size:12px}.prow.ptot .pamt{font-size:12px}
+</style></head><body>
+
+<div class="sidebar">
+  <div class="logo"><img src="logo.png" alt="Company logo"></div>
+  <div class="sf"><div class="lab">From</div>
+    <div class="val b">{{ company.legal_name }}</div>
+    <div class="val">{% for l in company.address_lines %}{{ l }}<br>{% endfor %}
+      <span class="lk">{{ company.web }}</span></div></div>
+  <div class="sf"><div class="lab">Phone</div><div class="val lk">{{ company.phone }}</div></div>
+  <div class="sf"><div class="lab">Company Number</div><div class="val">{{ company.company_number }}</div></div>
+  <div class="sf"><div class="lab">VAT Number</div><div class="val">{{ company.vat_number }}</div></div>
+  <div class="sf"><div class="lab">For</div><div class="val b">{{ p.customer_name }}</div>
+    {% if p.customer_address %}<div class="val" style="white-space:pre-line;margin-top:2px">{{ p.customer_address }}</div>{% endif %}</div>
+  {% if p.site_address %}<div class="sf"><div class="lab">Site Address</div><div class="val" style="white-space:pre-line">{{ p.site_address }}</div></div>{% endif %}
+  {% if p.customer_email %}<div class="sf"><div class="lab">Email</div><div class="val lk">{{ p.customer_email }}</div></div>{% endif %}
+  <div class="sf"><div class="lab">Proposal Number</div><div class="val">{{ p.number }}</div></div>
+  <div class="sf"><div class="lab">Date</div><div class="val">{{ date }}</div></div>
+  {% if expiry %}<div class="sf"><div class="lab">Expiry Date</div><div class="val">{{ expiry }}</div></div>{% endif %}
+</div>
+
+<div class="main">
+{% set pd = p.price_display or 'line' %}
+<h1>{{ p.title }}</h1>
+
+<div class="items">
+{% for sec in sections %}
+  {% if sec.kind == 'text' %}
+    <div class="item"><div class="d"><h3>{{ sec.heading }}</h3>{% if sec.description %}<div class="desc">{{ sec.description }}</div>{% endif %}</div></div>
+  {% else %}
+    {% if sec.image_path %}<img src="file://{{ sec.image_path }}" style="width:100%;max-height:200px;object-fit:cover;border-radius:6px;margin:10px 0 4px">{% endif %}
+    {% if sec.heading %}<div class="sechead"><span class="sn">{{ sec.heading }}</span>{% if pd in ['line','subtotals'] %}<span class="ss">£{{ sec.subtotal|money }}</span>{% endif %}</div>{% endif %}
+    {% if sec.description %}<div class="secdesc">{{ sec.description }}</div>{% endif %}
+    {% macro pdffiles(it) %}{% for f in it.files or [] %}{% if f.is_image %}<img src="file://{{ f.stored_path }}" style="max-width:100%;margin:6px 0;border-radius:4px">{% endif %}{% endfor %}{% for f in (it.files or [])|rejectattr('is_image') %}<div class="desc" style="color:#777">Attachment: {{ f.filename }} (open your online quote to view)</div>{% endfor %}{% endmacro %}
+    {% for it in sec['items'] %}{% if it.item_type == 'price' %}
+    <div class="item">
+      <div class="d"><h3>{{ it.heading }}</h3>{% if it.description %}<div class="desc">{{ it.description }}</div>{% endif %}{% if it.components %}<ul class="pack">{% for cmp in it.components %}<li>{{ cmp.heading }}{% if cmp.qty and cmp.qty != 1 %} &times; {{ cmp.qty|qty }}{% endif %}</li>{% endfor %}</ul>{% endif %}{{ pdffiles(it) }}</div>
+      {% if pd == 'line' %}<div class="b">
+        {% if it.qty and it.qty != 1 %}<div class="a">£{{ it.unit_price|money }}</div><div class="q">x {{ it.qty }}</div>{% endif %}
+        <div class="a">£{{ (it.unit_price * it.qty * (100 - it.discount) / 100)|money }}</div>
+      </div>{% endif %}
+    </div>
+    {% elif it.item_type == 'text' %}
+    <div class="item"><div class="d">{% if it.heading %}<h3>{{ it.heading }}</h3>{% endif %}{% if it.description %}<div class="desc">{{ it.description }}</div>{% endif %}{{ pdffiles(it) }}</div></div>
+    {% elif it.item_type == 'subtotal' and pd in ['line','subtotals'] %}
+    <div class="item"><div class="d"><h3>{{ it.heading or 'Subtotal' }}</h3></div>
+      <div class="b"><div class="a" style="font-weight:700">£{{ subs.get(it.id, 0)|money }}</div></div></div>
+    {% endif %}{% endfor %}
+  {% endif %}
+{% endfor %}
+</div>
+
+{% if pd in ['line','subtotals','totals'] %}<div class="tot">
+  <div class="trow"><div class="lab">Subtotal</div><div class="box">£{{ totals.subtotal|money }}</div></div>
+  {% if totals.discount_amount %}<div class="trow"><div class="lab">Discount {{ '%g'|format(totals.discount_pct|float) }}%</div><div class="box">&minus;£{{ totals.discount_amount|money }}</div></div>{% endif %}
+  <div class="trow"><div class="lab">VAT</div><div class="box">£{{ totals.vat|money }}</div></div>
+  <div class="trow grand"><div class="lab">Total GBP</div><div class="box">£{{ totals.total|money }}</div></div>
+</div>{% endif %}
+
+{% if accepted %}
+<div class="acc"><b>&#10003; Accepted</b> by {{ accepted.by }} on {{ v.accepted_at }} (IP {{ accepted.ip }}, {{ accepted.basis }}). This forms a binding agreement on the terms below.</div>
+{% endif %}
+
+<div class="note">{% if has_options and not accepted %}<p>This quote includes optional items / choices — the prices above reflect the current selection. You can change your selection on the online quote before accepting.</p>{% endif %}
+<p>If you would like more details or further options please do let us know.</p>
+<p>Please note the quote is valid until the date shown; after this we cannot guarantee the price due to supplier price changes.</p></div>
+
+<div class="sec"><h4>Disclaimer</h4>
+  <p>We trust we have interpreted your requirements correctly as every effort has been made to correctly quote for your project. If there are any changes to be made, please let us know. This is a fixed quote based on the details described. However, this doesn't include any remedial work for unforeseen circumstances which will be charged at a rate of £55/hr plus materials + VAT. Work to be agreed prior to being carried out.</p></div>
+{% if pd != 'hidden' %}<div class="sec"><h4>Payment schedule</h4>
+  {% if schedule %}<div class="psched">
+    {% for s in schedule.rows %}<div class="prow{% if s.is_grant %} pgrant{% endif %}"><span class="pbadge">{{ loop.index }}/{{ schedule.rows|length }}</span><span class="pname">{{ s.name }}{% if s.basis %} <span style="font-weight:400;font-size:8.5px;color:#8a8a8a">· {{ s.basis }}</span>{% endif %}</span><span class="pamt">£{{ s.amount|money }}</span>{% if s.description %}<div class="pdesc">{{ s.description }}</div>{% endif %}</div>
+    {% endfor %}<div class="prow ptot"><span class="pname">Total</span><span class="pamt">£{{ schedule.total|money }}</span></div>
+  </div>{% endif %}
+  <p>Payments to: {{ company.legal_name }} &middot; Sort Code 30-94-55 &middot; Account Number 31351762. A deposit becomes payable on acceptance for quotes over £1,000.00; smaller jobs are settled on completion.</p></div>{% endif %}
+<div class="sec"><h4>Warranty</h4>
+  <p>All work is covered by a 12-month parts and labour warranty.</p></div>
+<div class="sec"><h4>Terms &amp; Conditions</h4>
+  <p>For us to proceed with the works described, the quote must be accepted by clicking the "Accept" button, or by confirmation verbally, in writing, or via a Purchase Order, in which case we will assume you wish us to carry out the work. If accepted, you are entitled to cancel within 14 days of acceptance by writing to {{ company.from_email }}. Work carried out within the 14-day cooling-off period at your request may incur reasonable costs if subsequently cancelled. Please see our full Terms &amp; Conditions attached.</p></div>
+<div class="sec"><h4>GDPR Policy</h4>
+  <p>We keep your name, address, phone and email solely to arrange appointments and service reminders, and to register warranties/Building Regulations compliance with Gas Safe / OFTEC. We do not use your details for marketing. Contact us to be removed from our database.</p></div>
+<div class="sec"><h4>Waste Management</h4>
+  <p>We remove all waste from site free of charge, including scrap metal which offsets the cost of waste management. If you wish to keep the scrap, we will either charge separately for waste removal, or leave all waste on site for you to dispose of correctly.</p></div>
+</div>
+</body></html>

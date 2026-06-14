@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Proposals — ServiceM8</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ // Inside ServiceM8 the SDK lets us size the add-on window and offer a close
+ // button; opened directly in a browser it has no parent and is harmless.
+ var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--brand:#1a7f37;--accent:#0e5a8a}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .wrap{max-width:1000px;margin:0 auto;padding:18px}
+ .bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+ .bar img{height:28px}
+ .bar .ttl{font-weight:700;color:var(--accent)}
+ .cog{position:relative;display:inline-block;margin-left:14px}
+ .cog .cogbtn{font-weight:400;font-size:13px;color:var(--accent);text-decoration:none;cursor:pointer}
+ .cog .cogmenu{display:none;position:absolute;top:24px;left:0;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 22px rgba(0,0,0,.13);min-width:190px;z-index:60;padding:5px}
+ .cog .cogmenu.open{display:block}
+ .cog .cogmenu a{display:block;padding:9px 13px;font-size:13px;color:var(--ink);text-decoration:none;border-radius:6px;font-weight:400}
+ .cog .cogmenu a:hover{background:var(--bg)}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+ .card.new{border-color:#bfe3cd;background:#f6fbf8}
+ .job h1{font-size:18px;margin:0 0 4px}
+ .job .meta{color:var(--muted);font-size:13.5px}
+ h2{font-size:14px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 10px}
+ table{width:100%;border-collapse:collapse}
+ td,th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+ td:last-child{white-space:nowrap}
+ th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+ .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 10px;text-transform:capitalize}
+ .b-draft{background:#eef0f2;color:#555}.b-viewed{background:#e7f0fb;color:#0e5a8a}
+ .b-accepted{background:#e8f5ee;color:var(--brand)}.b-sent{background:#fff3e0;color:#b26a00}
+ .b-declined{background:#fde8e8;color:#b42318}.b-expired{background:#eef0f2;color:#999}
+ a.act{color:var(--accent);text-decoration:none;font-size:13.5px;margin-right:12px;white-space:nowrap}
+ a.act:hover{text-decoration:underline}
+ .act.ico{font-size:16px;margin-right:9px;text-decoration:none}
+ .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+ label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+ select{padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;min-width:200px}
+ .btn{border:0;border-radius:9px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff}
+ .reallybtn{background:#b42318;color:#fff;border:none;border-radius:6px;font-size:11.5px;font-weight:700;
+   padding:4px 9px;cursor:pointer;white-space:nowrap;vertical-align:middle}
+ .iconbtn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;
+   background:#fff;border:1px solid #cfd6df;border-radius:6px;cursor:pointer;font-size:13px;
+   line-height:1;color:#4a5564;padding:0;font-weight:700;vertical-align:middle}
+ .iconbtn:hover{background:#eef1f5}
+ .iconbtn.del:hover{border-color:#e7a5a5;color:#b42318}
+ .iconbtn.del.armed,.iconbtn.del.armed:hover{background:#e02b20;border-color:#e02b20;color:#fff}
+ .ghostbtn{background:#fff;border:1px solid #cfd6df;color:var(--ink);border-radius:7px;font-size:12.5px;
+   font-weight:700;padding:6px 12px;cursor:pointer;white-space:nowrap}
+ .ghostbtn[disabled]{color:#aab3bf;border-color:#e2e7ed;cursor:not-allowed}
+ .selcol{width:26px;text-align:center}
+ .selcol input{width:16px;height:16px;accent-color:#b42318;cursor:pointer;vertical-align:middle}
+ .bulkbar{display:flex;gap:10px;align-items:center;margin-top:12px;min-height:30px}
+ .bulkhint{color:var(--muted);font-size:12px}
+ .banner{background:#e8f5ee;border:1px solid #bfe3cd;color:#155e35;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:14px}
+ .banner a{color:var(--brand);font-weight:700}
+ .err{background:#fde8e8;border:1px solid #f3c0c0;color:#b42318;border-radius:10px;padding:12px 14px;margin-bottom:16px}
+ .empty{color:var(--muted);font-size:14px;padding:6px 0}
+ .dev{font-size:11px;color:#b26a00;margin-top:8px}
+</style></head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <img src="/static/logo.png" alt="Company logo">
+    <span class="ttl">Proposals
+      <span class="cog">
+        <a href="#" class="cogbtn" onclick="document.getElementById('cogmenu').classList.toggle('open');return false">⚙ Settings ▾</a>
+        <div class="cogmenu" id="cogmenu">
+          <a href="/sm8/addon/org/templates?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Quote templates</a>
+          <a href="/sm8/addon/org/schedules?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Payment schedules</a>
+          <a href="/sm8/addon/payments?s={{ carry.s }}">Payment automation</a>
+        </div>
+      </span>
+      <a href="#" onclick="if(client)client.closeWindow();return false"
+         style="font-weight:400;font-size:13px;color:var(--muted);text-decoration:none;margin-left:10px">✕ close</a>
+    </span>
+  </div>
+
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+
+  {% if created %}
+  <div class="banner">
+    ✓ Created <b>Quote #{{ created.number }}</b> — {{ created.title }}.<br>
+    <a href="{{ base_url }}/p/{{ created.public_token }}" target="_blank">Open customer page ↗</a> ·
+    <a href="{{ base_url }}/p/{{ created.public_token }}/preview.pdf" target="_blank">Preview PDF ↗</a>
+  </div>
+  {% endif %}
+
+  {% if job %}
+  <div class="card job">
+    <div class="meta" style="text-transform:uppercase;letter-spacing:.5px;font-size:11px;font-weight:700">ServiceM8 job</div>
+    <h1>Job #{{ job.number }} — {{ job.customer }}</h1>
+    <div class="meta">{% if job.description %}“{{ job.description }}”{% endif %}{% if job.email %} · {{ job.email }}{% endif %}</div>
+  </div>
+
+  <div class="card new">
+    <h2>Start a new proposal</h2>
+    <form method="post" action="/sm8/addon/new">
+      <input type="hidden" name="s" value="{{ carry.s }}">
+      <input type="hidden" name="job" value="{{ carry.job }}">
+      <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+      <div class="row">
+        <div>
+          <label>Template</label>
+          <select name="template" id="tplSel">
+            {% if org_templates %}<optgroup label="Saved templates">
+              {% for t in org_templates %}<option value="db:{{ t.id }}">{{ t.name }} ({{ t.n_items }} items)</option>{% endfor %}
+            </optgroup>{% endif %}
+            <optgroup label="Built-in">
+              {% for key, t in templates.items() %}{% if key != 'blank' %}<option value="{{ key }}">{{ t.label }}</option>{% endif %}{% endfor %}
+            </optgroup>
+            <option disabled>──────────</option>
+            <option value="blank">Empty quote</option>
+            <option value="__manage">➕ Create / manage templates…</option>
+          </select>
+        </div>
+        <button class="btn" type="submit">Create proposal</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Proposals for this job</h2>
+    {% if proposals %}
+    <table>
+      <tr><th class="selcol"></th><th>#</th><th>Title</th><th>Status</th><th>Updated</th><th>Valid until</th><th></th></tr>
+      {% for p in proposals %}
+      <tr>
+        <td class="selcol">{% if p.status in ('draft', 'viewed') %}<input type="checkbox" class="selbox" form="bulkdel" name="proposal_id" value="{{ p.id }}" title="Select to delete">{% endif %}</td>
+        <td>{{ p.number }}</td>
+        <td>{{ p.title }}</td>
+        <td><span class="badge b-{{ p.status }}">{{ p.status }}</span></td>
+        <td style="white-space:nowrap">{{ p.updated_at|ukdate or '—' }}</td>
+        <td>{{ p.valid_until|ukdate or '—' }}</td>
+        <td>
+          <a class="act ico" title="Build / edit" href="/sm8/addon/edit/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">✎</a>
+          <a class="act ico" title="Open customer page" href="{{ base_url }}/p/{{ p.public_token }}" target="_blank">↗</a>
+          <a class="act" title="Preview PDF" href="{{ base_url }}/p/{{ p.public_token }}/preview.pdf" target="_blank">PDF</a>
+          <a class="act ico" title="Materials list (CSV)" href="{{ base_url }}/p/{{ p.public_token }}/materials.csv">⤓</a>
+          <form method="post" action="/sm8/addon/proposal/copy" style="display:inline">
+            <input type="hidden" name="s" value="{{ carry.s }}">
+            <input type="hidden" name="job" value="{{ carry.job }}">
+            <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+            <input type="hidden" name="proposal_id" value="{{ p.id }}">
+            <button class="act ico" title="Copy to new quote (e.g. to revise an accepted one)" style="border:none;background:none;cursor:pointer;padding:0">⧉</button>
+          </form>
+          {% if p.status in ('draft', 'viewed') %}
+          <form method="post" action="/sm8/addon/proposal/delete" class="rowdel" style="display:inline">
+            <input type="hidden" name="s" value="{{ carry.s }}">
+            <input type="hidden" name="job" value="{{ carry.job }}">
+            <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+            <input type="hidden" name="proposal_id" value="{{ p.id }}">
+            <button type="submit" class="iconbtn del" title="Delete">✕</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% set deletable = proposals|selectattr('status', 'in', ('draft', 'viewed'))|list %}
+    <form method="post" action="/sm8/addon/proposal/delete" id="bulkdel" class="bulkbar"{% if not deletable %} hidden{% endif %}>
+      <input type="hidden" name="s" value="{{ carry.s }}">
+      <input type="hidden" name="job" value="{{ carry.job }}">
+      <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+      <button type="button" class="ghostbtn" id="bulkArm" disabled>Delete selected</button>
+      <button type="submit" class="reallybtn" id="bulkGo" hidden>Really delete <span id="bulkN">0</span> proposal(s)?</button>
+      <span class="bulkhint" id="bulkHint">Tick drafts/viewed quotes to delete several at once.</span>
+    </form>
+    {% else %}
+    <div class="empty">No proposals yet for this job.</div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+<script>
+// the dropdown's last entry is a shortcut, not a template — selecting it
+// jumps to the Quote templates settings page (templates are saved FROM a
+// quote via Preview & Send → Save as template)
+const tplSel=document.getElementById('tplSel');
+if(tplSel)tplSel.addEventListener('change',()=>{
+  if(tplSel.value==='__manage'){
+    tplSel.value='blank';
+    window.location='/sm8/addon/org/templates?s={{ carry.s|urlencode }}&job={{ carry.job|urlencode }}&job_uuid={{ carry.job_uuid|urlencode }}';
+  }
+});
+
+// ---- delete UX: compact two-step confirm, multi-select, scroll kept --------
+function stashScroll(){try{sessionStorage.setItem('shsScroll',
+  String((document.scrollingElement||document.documentElement).scrollTop));}catch(e){}}
+window.addEventListener('DOMContentLoaded',()=>{
+  try{const y=sessionStorage.getItem('shsScroll');
+    if(y!==null){(document.scrollingElement||document.documentElement).scrollTop=parseFloat(y);
+      sessionStorage.removeItem('shsScroll');}}catch(e){}
+});
+
+// row ✕: armed delete, delegated in capture phase (same pattern as the
+// builder) — disarms on outside click or after 10s
+document.addEventListener('click',function(e){
+  const b=e.target.closest('button.iconbtn.del');
+  if(!b){
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title='Delete';});
+    return;
+  }
+  if(!b.classList.contains('armed')){
+    e.preventDefault();e.stopPropagation();
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title='Delete';});
+    b.classList.add('armed');b.title='Click again to delete';
+    clearTimeout(b._disarm);
+    b._disarm=setTimeout(()=>{b.classList.remove('armed');b.title='Delete';},10000);
+  }else{clearTimeout(b._disarm);}
+},true);
+document.querySelectorAll('form.rowdel').forEach(f=>f.addEventListener('submit',stashScroll));
+
+// multi-select: count drives the button; two-step confirm; scroll kept
+const boxes=[...document.querySelectorAll('input.selbox')];
+const arm=document.getElementById('bulkArm'),go=document.getElementById('bulkGo'),
+      n=document.getElementById('bulkN'),bulk=document.getElementById('bulkdel');
+function syncBulk(){
+  const c=boxes.filter(b=>b.checked).length;
+  if(arm){arm.disabled=!c;arm.textContent='Delete selected'+(c?' ('+c+')':'');}
+  if(n)n.textContent=c;
+  if(go&&!c)go.hidden=true;
+  if(arm&&!c)arm.hidden=false;
+}
+boxes.forEach(b=>b.addEventListener('change',syncBulk));
+if(arm)arm.addEventListener('click',()=>{arm.hidden=true;go.hidden=false;
+  setTimeout(()=>{if(!go.hidden){go.hidden=true;arm.hidden=false;}},5000);});
+if(bulk)bulk.addEventListener('submit',stashScroll);
+syncBulk();
+</script>
+<script>
+document.addEventListener('click',function(e){
+  var m=document.getElementById('cogmenu');
+  if(m&&m.classList.contains('open')&&!e.target.closest('.cog'))m.classList.remove('open');
+});
+</script>
+</body></html>

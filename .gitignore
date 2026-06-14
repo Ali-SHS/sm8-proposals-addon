@@ -1,0 +1,21 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets / local config — never commit
+*.env
+.env
+.env.servicem8
+sm8_oauth.json
+
+# Local runtime data (PDFs, uploaded files, generated docs)
+/var/
+pdf/
+*.pdf
+files/
+
+# Editor/OS noise
+.DS_Store
+*.swp

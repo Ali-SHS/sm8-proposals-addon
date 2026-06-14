@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Build proposal — Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ // Keep the ServiceM8 add-on window sized for the builder; no-op outside SM8.
+ var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ /* sticky header */
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;
+   gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .shell .hl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .shell .hr{display:flex;align-items:center;gap:14px}
+ .shell .grandlbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+ .shell .grand{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+ .saved{font-size:12.5px;color:#8a94a2}
+ .saved.busy{color:#b26a00}.saved.err{color:#b42318}.saved.ok{color:var(--brand)}
+ .wrap{max-width:1010px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+ h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 10px}
+ .sec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);
+   border-bottom:2px solid var(--ink);padding:14px 0 5px;margin-top:6px}
+ input,select,textarea{padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:#fff;font-family:inherit}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.primary{background:var(--blue);color:#fff}
+ .btn.add{background:var(--brand);color:#fff;padding:10px 18px;font-size:14px}
+ .btn.del{background:#fff;color:#b42318;border:1px solid #f1c9c9}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .btn.search{background:var(--accent);color:#fff}
+ .totbar{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+ .tot{font-size:20px;font-weight:800}
+ .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+ label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+ .titlerow input{width:100%;font-size:22px;font-weight:700;padding:10px 12px;border:none;border-bottom:1px solid var(--line)}
+ .lockmsg{background:#fff3e0;border:1px solid #f0d9ad;color:#8a5a00;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+ .actbar{display:flex;gap:10px;flex-wrap:wrap}
+ .fld{display:inline-flex;flex-direction:column}
+ .fld label{font-size:10px;color:var(--muted);margin-bottom:1px}
+ .fin{color:var(--muted);font-size:12.5px}
+ .rowbtns{margin:-4px 0 6px;display:flex;gap:6px}
+ .samt{font-size:13px;font-weight:700;white-space:nowrap}
+ /* ---- two-column Quotient-style price line ---- */
+ .line{display:grid;grid-template-columns:1fr 400px;gap:24px;padding:18px 0;border-bottom:1px solid var(--line)}
+ .line.hiddenline{background:#fbfbfc;opacity:.75}
+ .l-left{min-width:0}
+ .l-code{width:200px;font-size:12px;color:#1f9d6b;border-color:#d7f0e6;margin-bottom:6px}
+ .l-head{width:100%;font-weight:700;font-size:15.5px;border:none;border-bottom:1px solid transparent;padding-left:0}
+ .l-head:focus{outline:none;border-bottom-color:var(--line)}
+ .l-desc{width:100%;border:none;resize:vertical;color:#3b4453;font-size:13.5px;padding-left:0;min-height:34px}
+ .l-desc:focus{outline:none}
+ .l-pack{margin:6px 0 0;color:var(--muted);font-size:12px}
+ .swap-box{margin:4px 0 0;display:flex;align-items:center;gap:6px}
+ .swap-lbl{font-size:11px;color:var(--accent)}
+ .swap-in{font-size:12px;padding:3px 6px;width:160px}
+ .l-badges{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+ .bdg{font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef0f2;color:#555}
+ .bdg.opt{background:#e7f0fb;color:var(--accent)}.bdg.cho{background:#f3e8fb;color:#7a3ba8}
+ .bdg.sub{background:#fff3e0;color:#b26a00}.bdg.hid{background:#fde8e8;color:#b42318}
+ .bdg.eq{background:#e8f5ee;color:var(--brand)}
+ .l-right{display:flex;flex-direction:column;gap:8px}
+ .l-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+ .l-right input,.l-right select{padding:10px 11px;font-size:14px}
+ .lineacts{margin-left:auto;display:flex;gap:6px;align-items:center}
+ .l-row select{flex:1;min-width:0}
+ .l-row .fld input{width:100%}
+ .l-row .f3{flex:1}
+ .l-total{font-weight:800;font-size:16px;text-align:right;min-width:90px;font-variant-numeric:tabular-nums;padding:10px 0}
+ .l-right input{text-align:right}
+ .internalrow input{border-color:#bfe3cd;background:#f7fdf9}
+ .internalrow label{color:#1f9d6b}
+ /* the "…" options popover */
+ details.dots{position:relative}
+ details.dots>summary{list-style:none;cursor:pointer;border:1px solid #cfd6df;border-radius:8px;
+   padding:6px 12px;font-weight:800;background:#fff;line-height:1}
+ details.dots>summary::-webkit-details-marker{display:none}
+ details.dots[open]>summary{background:#eef1f5}
+ .dotsmenu{position:absolute;right:0;top:36px;z-index:25;background:#fff;border:1px solid var(--line);
+   border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:12px 14px;width:250px}
+ .dotsmenu label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);
+   margin:0 0 8px;cursor:pointer}
+ .dotsmenu input[type=checkbox]{accent-color:var(--brand)}
+ .dotsmenu .cg{display:block;margin:2px 0 10px}
+ .dotsmenu .cg input{width:100%;text-align:left}
+ .dotsmenu hr{border:none;border-top:1px solid var(--line);margin:8px 0}
+ .textline{padding:14px 0;border-bottom:1px solid var(--line)}
+ /* Quotient-style block toolbar: … ＋ ↑ ↓ ✕ as square icon buttons */
+ .iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;
+   background:#fff;border:1px solid #cfd6df;border-radius:6px;cursor:pointer;font-size:14px;
+   line-height:1;color:#4a5564;padding:0;font-weight:700}
+ .iconbtn:hover{background:#eef1f5}
+ .iconbtn.del:hover{border-color:#e7a5a5;color:#b42318}
+ .iconbtn.del.armed,.iconbtn.del.armed:hover{background:#e02b20;border-color:#e02b20;color:#fff}
+ .ltools{display:flex;gap:4px;justify-content:flex-end;margin-bottom:8px;opacity:.45;transition:opacity .15s}
+ .line:hover .ltools,.line:focus-within .ltools,.textline:hover .ltools,
+ .textline:focus-within .ltools,.sec .ltools{opacity:1}
+ .ltools form{display:inline;margin:0}
+ details.dots>summary.iconbtn{padding:0}
+ .plusmenu{width:170px;padding:6px 6px}
+ .plusmenu form{margin:0}
+ .pmi{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;
+   font-size:13.5px;border-radius:6px;cursor:pointer;color:var(--ink)}
+ .pmi:hover{background:#eef1f5}
+ .plusmenu hr{border:none;border-top:1px solid var(--line);margin:4px 0}
+ .l-files{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+ .fchip{display:inline-flex;align-items:center;gap:4px;background:#f4f6f8;border:1px solid var(--line);
+   border-radius:7px;padding:3px 7px;font-size:12px}
+ .fchip a{color:var(--accent);text-decoration:none;max-width:220px;overflow:hidden;
+   text-overflow:ellipsis;white-space:nowrap}
+ .fchip .iconbtn.fdel{width:18px;height:18px;font-size:10px;border:none;background:none;color:#8a94a2}
+ .fchip .iconbtn.fdel.armed{background:#e02b20;color:#fff;border-radius:4px}
+ @media(hover:none){.ltools{opacity:1}}
+ /* programmatic scrollIntoView must clear the sticky header, or the click
+    target lands underneath it and mouse clicks never reach the button */
+ .sec,.line,.textline,.card{scroll-margin-top:64px}
+ .btn.mini{padding:6px 9px;font-size:12px;font-weight:600}
+ .grpadd{margin:8px 0 2px}
+ .sec{display:flex;justify-content:space-between;align-items:center;gap:8px}
+ .sec .secbtns{display:flex;gap:4px}
+ .sec form{display:inline;margin:0}
+ .secimg-wrap{position:relative;margin:8px 0 4px}
+ .secimg-pic{width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block}
+ .secimg-rm{position:absolute;top:8px;right:8px;margin:0}
+ @media(max-width:680px){.line{grid-template-columns:1fr;gap:10px}}
+</style></head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+
+<header class="shell">
+  <div class="hl">
+    <a class="btn primary" href="/sm8/addon/preview/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Preview &amp; Send</a>
+    <a class="btn ghost" href="/sm8/addon?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← All proposals</a>
+    {% if not locked %}<span class="saved" id="savedInd">All changes saved</span>{% endif %}
+  </div>
+  <div class="hr">
+    <span class="grandlbl">Total inc VAT</span>
+    <span class="grand" id="grandTotal">£{{ totals.total|money }}</span>
+  </div>
+</header>
+
+<div class="wrap">
+  {% if locked %}<div class="lockmsg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <span style="flex:1;min-width:240px">This proposal has been accepted and is locked — the accepted copy and its PDF are preserved as the record.</span>
+    <form method="post" action="/sm8/addon/variation/{{ p.id }}" style="margin:0"
+          onsubmit="return confirm('Create a variation? The quote becomes an editable draft again at the same number and customer link; the accepted version stays locked on file.')">
+      {{ ctx() }}<button class="btn primary" type="submit">Create a variation</button>
+    </form>
+  </div>{% endif %}
+
+  <div class="card">
+    <form method="post" action="/sm8/addon/title" class="titlerow" data-autosave>
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <input name="title" value="{{ p.title }}" placeholder="Title of Quote" {% if locked %}disabled{% endif %}>
+    </form>
+    <div style="color:var(--muted);font-size:13px;margin-top:6px">Quote #{{ p.number }} · {{ p.customer_name }}{% if v.version_no > 1 %} · <b>v{{ v.version_no }}{% if v.kind == 'variation' %} (variation){% endif %}</b>{% endif %}</div>
+    {% if p.customer_address or p.site_address %}<div style="margin-top:6px;font-size:12px;color:var(--muted);display:flex;gap:24px;flex-wrap:wrap">
+      {% if p.customer_address %}<div style="white-space:pre-line"><b style="color:#374151">Customer</b><br>{{ p.customer_address }}</div>{% endif %}
+      {% if p.site_address %}<div style="white-space:pre-line"><b style="color:#374151">Site address</b><br>{{ p.site_address }}</div>{% endif %}
+    </div>{% endif %}
+  </div>
+
+  {% for g in groups %}
+  <div class="card seccard">
+      <div class="sec">
+        <form method="post" action="/sm8/addon/section/rename" style="display:flex;align-items:center;gap:6px;flex:1" data-autosave>
+          {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+          <input type="hidden" name="old" value="{{ g.section }}">
+          <input name="name" value="{{ g.section }}" placeholder="Section name…"
+                 style="border:none;background:transparent;font-weight:700;text-transform:uppercase;
+                        letter-spacing:.5px;font-size:12px;color:var(--muted);padding:2px 0;min-width:280px;flex:1"
+                 {% if locked %}disabled{% endif %}>
+          <span style="white-space:nowrap">£{{ g.subtotal|money }}</span>
+        </form>
+        {% if not locked %}<span class="secbtns ltools" style="margin-bottom:0">
+        <details class="dots plus">
+          <summary class="iconbtn" title="Add to this section">＋</summary>
+          <div class="dotsmenu plusmenu">
+            <form method="post" action="/sm8/addon/item/add">{{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="section" value="{{ g.section }}"><input type="hidden" name="qty" value="1"><input type="hidden" name="unit_price" value="0"><input type="hidden" name="vat_rate" value="20"><button class="pmi">Price Item</button></form>
+            <form method="post" action="/sm8/addon/item/add">{{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="section" value="{{ g.section }}"><input type="hidden" name="item_type" value="text"><button class="pmi">Text Item</button></form>
+            <form method="post" action="/sm8/addon/item/add">{{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="section" value="{{ g.section }}"><input type="hidden" name="item_type" value="subtotal"><input type="hidden" name="heading" value="Subtotal"><button class="pmi">Subtotal</button></form>
+          </div>
+        </details>
+        <button type="button" class="iconbtn secimg" data-section="{{ g.section }}" title="Section header image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+        <form method="post" action="/sm8/addon/section/move">{{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="section" value="{{ g.section }}"><input type="hidden" name="direction" value="up"><button class="iconbtn" title="Move section up">↑</button></form>
+        <form method="post" action="/sm8/addon/section/move">{{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="section" value="{{ g.section }}"><input type="hidden" name="direction" value="down"><button class="iconbtn" title="Move section down">↓</button></form>
+        <form method="post" action="/sm8/addon/section/delete">{{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="section" value="{{ g.section }}"><button class="iconbtn del" title="Delete section and its lines">✕</button></form>
+        </span>{% endif %}</div>
+      {% set simg = section_images.get(g.section) %}
+      {% if simg and simg.image_path %}
+      <div class="secimg-wrap"><img class="secimg-pic" src="{{ base_url }}/p/{{ p.public_token }}/section-image/{{ simg.id }}" alt="">
+        {% if not locked %}<form method="post" action="/sm8/addon/section/image/clear" class="secimg-rm">{{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="section" value="{{ g.section }}"><button class="iconbtn del" title="Remove image">✕</button></form>{% endif %}
+      </div>{% endif %}
+      {% for it in g['items'] %}
+      {% if it.item_type == 'price' %}
+      <form method="post" action="/sm8/addon/item/update" class="line{% if not it.customer_visible %} hiddenline{% endif %}" id="i{{ it.id }}" data-autosave>
+        {{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}">
+        <input type="hidden" name="section" value="{{ it.section or '' }}">
+        <div class="l-left">
+          <input class="l-code" name="item_code" value="{{ it.item_code or '' }}" placeholder="Code or search materials…" autocomplete="off" {% if locked %}disabled{% endif %}>
+          <input class="l-head" name="heading" value="{{ it.heading or '' }}" placeholder="Item name" {% if locked %}disabled{% endif %}>
+          <textarea class="l-desc" name="description" rows="2" placeholder="Description the customer sees" {% if locked %}disabled{% endif %}>{{ it.description or '' }}</textarea>
+          {% if it.components %}<div class="l-pack">includes: {% for c in it.components %}{{ c.heading }}{% if c.qty and c.qty != 1 %} ×{{ c.qty|qty }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</div>
+          {% if not locked %}{% for c in it.components if c.swap_group %}<div class="swap-box"><span class="swap-lbl">⇄ {{ c.heading }}</span><input class="swap-in" placeholder="swap for…" autocomplete="off" data-item="{{ it.id }}" data-comp="{{ c.id }}"></div>{% endfor %}{% endif %}{% endif %}
+          {% if it.files %}<div class="l-files">{% for f in it.files %}
+            <span class="fchip"><a href="{{ base_url }}/p/{{ p.public_token }}/file/{{ f.id }}/{{ f.filename }}" target="_blank">{% if f.is_image %}🖼{% else %}📎{% endif %} {{ f.filename }}</a>{% if not locked %}<button class="iconbtn del fdel" name="file_id" value="{{ f.id }}" formaction="/sm8/addon/item/file/delete" formmethod="post" title="Remove file">✕</button>{% endif %}</span>
+          {% endfor %}</div>{% endif %}
+          <div class="l-badges">
+            {% if it.is_optional %}<span class="bdg opt">optional</span>{% endif %}
+            {% if it.choice_group %}<span class="bdg cho">choice: {{ it.choice_group }}</span>{% endif %}
+            {% if it.editable_qty %}<span class="bdg eq">qty editable</span>{% endif %}
+            {% if it.is_subscription %}<span class="bdg sub">monthly</span>{% endif %}
+            {% if not it.customer_visible %}<span class="bdg hid">hidden — internal cost</span>{% endif %}
+          </div>
+        </div>
+        <div class="l-right">
+          {% if not locked %}
+          <div class="ltools">
+            <details class="dots">
+              <summary class="iconbtn" title="Line options">…</summary>
+              <div class="dotsmenu">
+                <label><input type="checkbox" name="is_optional" {% if it.is_optional %}checked{% endif %}> Optional item</label>
+                <label><input type="checkbox" name="editable_qty" {% if it.editable_qty %}checked{% endif %}> Editable quantity</label>
+                <label><input type="checkbox" name="is_subscription" {% if it.is_subscription %}checked{% endif %}> Subscription (per month)</label>
+                <label><input type="checkbox" name="hidden" {% if not it.customer_visible %}checked{% endif %}> Hide from customer (internal cost)</label>
+                <label><input type="checkbox" name="default_selected" {% if (it.is_optional or it.choice_group) and it.default_selected %}checked{% endif %}> Pre-selected for the customer</label>
+                <span class="cg"><label style="display:block">Multiple choice — group name</label>
+                  <input name="choice_group" value="{{ it.choice_group or '' }}" placeholder="e.g. Boiler choice"></span>
+              </div>
+            </details>
+            <button type="button" class="iconbtn attach" data-item="{{ it.id }}" title="Attach image / PDF / file"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+            <details class="dots plus">
+              <summary class="iconbtn" title="Add">＋</summary>
+              <div class="dotsmenu plusmenu">
+                <button class="pmi" name="kind" value="price" formaction="/sm8/addon/item/plus" formmethod="post">Price Item</button>
+                <button class="pmi" name="kind" value="text" formaction="/sm8/addon/item/plus" formmethod="post">Text Item</button>
+                <button class="pmi" name="kind" value="subtotal" formaction="/sm8/addon/item/plus" formmethod="post">Subtotal</button>
+                <hr>
+                <button class="pmi" formaction="/sm8/addon/item/duplicate" formmethod="post">⧉ Duplicate</button>
+              </div>
+            </details>
+            <button class="iconbtn" name="direction" value="up" formaction="/sm8/addon/item/move" formmethod="post" title="Move up">↑</button>
+            <button class="iconbtn" name="direction" value="down" formaction="/sm8/addon/item/move" formmethod="post" title="Move down">↓</button>
+            <button class="iconbtn del" formaction="/sm8/addon/item/delete" formmethod="post" title="Delete">✕</button>
+          </div>
+          {% endif %}
+          <div class="l-row">
+            <select name="category" {% if locked %}disabled{% endif %}>
+              <option value=""{% if not it.category %} selected{% endif %}>Category…</option>
+              {% for c in ['Labour','Materials','Sales'] %}
+              <option value="{{ c }}"{% if it.category==c %} selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+            <select name="tax_choice" title="Tax rate (mirrors ServiceM8, so invoicing matches)" {% if locked %}disabled{% endif %}>
+              {% for tr in tax_rates %}
+              <option value="{{ tr.uuid or '' }}|{{ tr.amount|qty }}"{% if it.tax_uuid and it.tax_uuid == tr.uuid %} selected{% endif %}>{{ tr.name }}</option>
+              {% endfor %}
+              {% if not it.tax_uuid %}<option value="|{{ it.vat_rate|qty }}" selected>{{ it.vat_rate|qty }}% VAT (custom)</option>{% endif %}
+            </select>
+          </div>
+          <div class="l-row internalrow">
+            <span class="fld f3"><label>Cost £</label><input class="cost-in" name="cost_price" value="{{ it.cost_price }}" {% if locked %}disabled{% endif %}></span>
+            <span class="fld f3"><label>Margin %</label><input class="marg-in" value="{{ '%.1f'|format(((it.unit_price - it.cost_price) / it.unit_price * 100) if it.unit_price else 0) }}" {% if locked %}disabled{% endif %}></span>
+            <span class="fld f3"><label>Disc %</label><input class="disc-in" name="discount" value="{{ it.discount|qty }}" {% if locked %}disabled{% endif %}></span>
+          </div>
+          <div class="l-row">
+            <span class="fld f3"><label>Quantity</label><input class="qty-in" name="qty" value="{{ it.qty|qty }}" {% if locked %}disabled{% endif %}></span>
+            <span class="fld f3"><label>Price £</label><input class="price-in" name="unit_price" value="{{ it.unit_price }}" {% if locked %}disabled{% endif %}></span>
+            <span class="fld f3"><label>Total{% if it.is_subscription %} /mo{% endif %}</label>
+              <span class="l-total">£{{ (it.unit_price * it.qty * (100 - it.discount) / 100)|money }}</span></span>
+          </div>
+        </div>
+      </form>
+      {% elif it.item_type == 'subtotal' %}
+      <form method="post" action="/sm8/addon/item/update" class="textline subrow" id="i{{ it.id }}" data-autosave
+            style="display:flex;align-items:center;gap:10px;background:#fafbfc">
+        {{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}">
+        <input type="hidden" name="section" value="{{ it.section or '' }}">
+        <input type="hidden" name="item_type" value="subtotal">
+        <input class="l-head" name="heading" value="{{ it.heading or 'Subtotal' }}" style="flex:1;font-size:14px" {% if locked %}disabled{% endif %}>
+        <span style="font-weight:800;font-size:15px;font-variant-numeric:tabular-nums">£{{ subs.get(it.id, 0)|money }}</span>
+        {% if not locked %}
+        <span class="ltools" style="margin-bottom:0">
+          <button class="iconbtn" name="direction" value="up" formaction="/sm8/addon/item/move" formmethod="post" title="Move up">↑</button>
+          <button class="iconbtn" name="direction" value="down" formaction="/sm8/addon/item/move" formmethod="post" title="Move down">↓</button>
+          <button class="iconbtn del" formaction="/sm8/addon/item/delete" formmethod="post" title="Delete">✕</button>
+        </span>
+        {% endif %}
+      </form>
+      {% else %}
+      <form method="post" action="/sm8/addon/item/update" class="textline" id="i{{ it.id }}" data-autosave>
+        {{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}">
+        <input type="hidden" name="section" value="{{ it.section or '' }}">
+        <input type="hidden" name="item_type" value="text">
+        {% if not locked %}
+        <div class="ltools" style="float:right;margin-left:10px">
+          <button type="button" class="iconbtn attach" data-item="{{ it.id }}" title="Attach image / PDF / file"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+          <button class="iconbtn" name="direction" value="up" formaction="/sm8/addon/item/move" formmethod="post" title="Move up">↑</button>
+          <button class="iconbtn" name="direction" value="down" formaction="/sm8/addon/item/move" formmethod="post" title="Move down">↓</button>
+          <button class="iconbtn del" formaction="/sm8/addon/item/delete" formmethod="post" title="Delete">✕</button>
+        </div>
+        {% endif %}
+        <input class="l-head" name="heading" value="{{ it.heading or '' }}" placeholder="Text heading" style="width:70%" {% if locked %}disabled{% endif %}>
+        <textarea class="l-desc" name="description" rows="2" placeholder="Long description, terms or compelling sales text" {% if locked %}disabled{% endif %}>{{ it.description or '' }}</textarea>
+        {% if it.files %}<div class="l-files">{% for f in it.files %}
+          <span class="fchip"><a href="{{ base_url }}/p/{{ p.public_token }}/file/{{ f.id }}/{{ f.filename }}" target="_blank">{% if f.is_image %}🖼{% else %}📎{% endif %} {{ f.filename }}</a>{% if not locked %}<button class="iconbtn del fdel" name="file_id" value="{{ f.id }}" formaction="/sm8/addon/item/file/delete" formmethod="post" title="Remove file">✕</button>{% endif %}</span>
+        {% endfor %}</div>{% endif %}
+      </form>
+      {% endif %}
+      {% endfor %}
+      {% if not locked %}
+      <div class="grpadd" style="display:flex;gap:8px">
+        <form method="post" action="/sm8/addon/item/add">
+          {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+          <input type="hidden" name="section" value="{{ g.section }}">
+          <input type="hidden" name="qty" value="1"><input type="hidden" name="unit_price" value="0">
+          <input type="hidden" name="vat_rate" value="20">
+          <button class="btn ghost mini">+ Price item</button>
+        </form>
+        <form method="post" action="/sm8/addon/item/add">
+          {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+          <input type="hidden" name="section" value="{{ g.section }}">
+          <input type="hidden" name="item_type" value="text">
+          <button class="btn ghost mini">+ Text item</button>
+        </form>
+        <form method="post" action="/sm8/addon/item/add">
+          {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+          <input type="hidden" name="section" value="{{ g.section }}">
+          <input type="hidden" name="item_type" value="subtotal">
+          <input type="hidden" name="heading" value="Subtotal">
+          <button class="btn ghost mini">+ Subtotal</button>
+        </form>
+      </div>
+      {% endif %}
+  </div>
+  {% endfor %}
+
+  <div class="card">
+    {% if not locked %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <form method="post" action="/sm8/addon/item/add" class="grpadd">
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <input type="hidden" name="item_type" value="text">
+      <button class="btn ghost mini">+ Text item</button>
+    </form>
+    <form method="post" action="/sm8/addon/item/add" class="grpadd" style="display:flex;gap:6px">
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <input type="hidden" name="qty" value="1"><input type="hidden" name="unit_price" value="0">
+      <input type="hidden" name="vat_rate" value="20">
+      <input name="section" placeholder="New section name" style="width:160px">
+      <button class="btn ghost mini">+ Add section</button>
+    </form>
+    </div>
+    {% endif %}
+
+    <div class="totbar">
+      <span class="fin">Internal — Cost £<span id="iCost">{{ (totals.subtotal - totals.margin)|money }}</span> · Margin £<span id="iMargin">{{ totals.margin|money }}</span> (<span id="iMarginPct">{{ '%.1f'|format(totals.margin_pct|float) }}</span>%)</span>
+      <span>Subtotal £<span id="iSubtotal">{{ totals.subtotal|money }}</span>
+        <span class="fin" id="iDiscWrap" {% if not totals.discount_amount %}style="display:none"{% endif %}>· less <span id="iDiscPct">{{ '%g'|format(totals.discount_pct|float) }}</span>% −£<span id="iDiscAmt">{{ totals.discount_amount|money }}</span></span>
+        · VAT £<span id="iVat">{{ totals.vat|money }}</span> · <span class="tot">£<span id="iTotal">{{ totals.total|money }}</span></span>
+        <span class="fin" id="monthlyWrap" {% if not totals.monthly %}style="display:none"{% endif %}> + £<span id="iMonthly">{{ totals.monthly|money }}</span>/month</span></span>
+    </div>
+  </div>
+
+  <div class="card" id="stages">
+    <h2>Payment schedule</h2>
+    {% if not locked %}
+    <form method="post" action="/sm8/addon/stage/template" class="row" style="margin-bottom:10px">
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <div><label>Schedule template</label>
+        <select name="template_id">
+          {% for t in sched_templates %}
+          <option value="{{ t.id }}"{% if t.is_default %} selected{% endif %}>{{ t.name }}{% if t.is_default %} (default){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn ghost" type="submit"
+              onclick="return confirm('Replace the current schedule with this template?')">Apply</button>
+      <a class="btn ghost" href="/sm8/addon/org/schedules?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}" title="Org-wide templates">Manage templates…</a>
+    </form>
+    {% endif %}
+    {% for st in stages %}
+    <form method="post" action="/sm8/addon/stage/update" class="it row" style="border-bottom:1px solid var(--line);padding:8px 0" data-autosave>
+      {{ ctx() }}<input type="hidden" name="stage_id" value="{{ st.id }}">
+      <input name="name" value="{{ st.name }}" style="width:150px" {% if locked %}disabled{% endif %}>
+      <input name="description" value="{{ st.description or '' }}" placeholder="Description" style="flex:1;min-width:120px" {% if locked %}disabled{% endif %}>
+      <select name="calc_type" class="ctype" {% if locked %}disabled{% endif %}>
+        <option value="pct_total"{% if st.calc_type=='pct_total' %} selected{% endif %}>% of total</option>
+        <option value="pct_post_grant"{% if st.calc_type=='pct_post_grant' %} selected{% endif %}>% of post-grant</option>
+        <option value="fixed"{% if st.calc_type=='fixed' %} selected{% endif %}>Fixed £</option>
+        <option value="remainder"{% if st.calc_type=='remainder' %} selected{% endif %}>Remainder</option>
+      </select>
+      <input class="cval" name="value" value="{{ st.value|qty }}" style="width:70px" {% if st.calc_type=='remainder' %}style="visibility:hidden;width:70px"{% endif %} {% if locked %}disabled{% endif %}>
+      <label class="fin" style="display:flex;align-items:center;gap:4px"><input type="checkbox" name="is_grant" {% if st.is_grant %}checked{% endif %} {% if locked %}disabled{% endif %}> grant</label>
+      <span class="samt">= £{{ st.amount|money }}</span>
+    </form>
+    {% if not locked %}
+    <div class="rowbtns">
+      <form method="post" action="/sm8/addon/stage/move" style="display:inline">{{ ctx() }}<input type="hidden" name="stage_id" value="{{ st.id }}"><input type="hidden" name="direction" value="up"><button class="btn ghost" {% if loop.first %}disabled{% endif %}>↑</button></form>
+      <form method="post" action="/sm8/addon/stage/move" style="display:inline">{{ ctx() }}<input type="hidden" name="stage_id" value="{{ st.id }}"><input type="hidden" name="direction" value="down"><button class="btn ghost" {% if loop.last %}disabled{% endif %}>↓</button></form>
+      <form method="post" action="/sm8/addon/stage/delete" style="display:inline">{{ ctx() }}<input type="hidden" name="stage_id" value="{{ st.id }}"><button class="iconbtn del" title="Delete stage">✕</button></form>
+    </div>
+    {% endif %}
+    {% endfor %}
+    <div class="totbar"><span></span><span>Schedule total <span class="tot">£<span id="iSched">{{ sched_total|money }}</span></span></span></div>
+
+    {% if not locked %}
+    <form method="post" action="/sm8/addon/stage/add" class="row" style="margin-top:10px">
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <div><label>Stage name</label><input name="name" placeholder="e.g. Advanced Payment" style="width:160px"></div>
+      <div style="flex:1;min-width:140px"><label>Description</label><input name="description" style="width:100%"></div>
+      <div><label>Type</label>
+        <select name="calc_type" class="ctype">
+          <option value="pct_total">% of total</option>
+          <option value="pct_post_grant">% of post-grant</option>
+          <option value="fixed">Fixed £</option>
+          <option value="remainder">Remainder</option>
+        </select>
+      </div>
+      <div><label>Value</label><input name="value" value="0" class="cval" style="width:70px"></div>
+      <label class="fin" style="display:flex;align-items:center;gap:4px"><input type="checkbox" name="is_grant"> grant</label>
+      <button class="btn add" type="submit">Add stage</button>
+    </form>
+    <form method="post" action="/sm8/addon/stage/reset" style="margin-top:8px">
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <button class="btn ghost" type="submit">Reset to default schedule</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Add from catalog <span style="text-transform:none;font-weight:400">(2,264 ServiceM8 price-book items)</span></h2>
+    <form method="get" action="/sm8/addon/edit/{{ p.id }}" class="row">
+      <input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+      <div style="flex:1;min-width:200px"><label>Search parts / labour / equipment</label>
+        <input name="q" value="{{ q or '' }}" placeholder="e.g. magnetic filter, TMV3, 22mm bend" style="width:100%"></div>
+      <button class="btn search" type="submit">Search</button>
+    </form>
+    {% if results %}
+    {% for r in results %}
+    <form method="post" action="/sm8/addon/catalog/add" class="it row" style="border-bottom:1px solid var(--line);padding:8px 0">
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <input type="hidden" name="catalog_id" value="{{ r.id }}">
+      <span style="flex:1;min-width:150px"><b>{{ r.name }}</b>{% if r.item_code %} <span style="color:var(--muted);font-size:12px">{{ r.item_code }}</span>{% endif %}</span>
+      <span class="fin">cost £{{ r.cost|money }}{% if r.price %} · price £{{ r.price|money }}{% else %} · → derived @ default margin{% endif %}</span>
+      <span class="fld"><label>Qty</label><input name="qty" value="1" style="width:62px"></span>
+      <button class="btn add" type="submit">Add</button>
+    </form>
+    {% endfor %}
+    {% elif q %}<div style="color:var(--muted);font-size:13.5px;padding:8px 0">No matches for “{{ q }}”.</div>{% endif %}
+  </div>
+
+  {% if not locked %}
+  <div class="card">
+    <h2>Add a line item</h2>
+    <form method="post" action="/sm8/addon/item/add" class="row">
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <div><label>Section</label><input name="section" placeholder="Labour / Parts…" style="width:130px"></div>
+      <div style="flex:1;min-width:160px"><label>Description</label><input name="heading" style="width:100%"></div>
+      <div><label>Qty</label><input name="qty" value="1" style="width:60px"></div>
+      <div><label>Unit £</label><input name="unit_price" value="0" style="width:90px"></div>
+      <div><label>VAT %</label><input name="vat_rate" value="20" style="width:60px"></div>
+      <label class="fin" style="display:flex;align-items:center;gap:4px"><input type="checkbox" name="is_optional"> optional</label>
+      <button class="btn add" type="submit">Add item</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Add a pack</h2>
+    <form method="post" action="/sm8/addon/pack/add" class="row">
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <div><label>Pack</label>
+        <select name="pack_id" id="packSel">
+          {% for pk in db_packs %}<option value="{{ pk.id }}" data-unit="{{ pk.unit }}" data-min="{{ pk.min_qty or '' }}">{{ pk.name }}{% if pk.unit=='per_metre' %} (per m){% endif %} — from £{{ pk.price_from|money }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label id="qtyLbl">Quantity</label><input name="quantity" id="packQty" value="1" style="width:90px"></div>
+      <div><label>Show as</label>
+        <select name="mode">
+          <option value="bundle">One bundled line</option>
+          <option value="lines">Separate lines</option>
+        </select>
+      </div>
+      <div><label>VAT</label>
+        <select name="vat_rate">
+          <option value="">Pack default</option>
+          <option value="20">20%</option>
+          <option value="0">0% (grant)</option>
+          <option value="5">5%</option>
+        </select>
+      </div>
+      <button class="btn add" type="submit">Add pack</button>
+      <a class="btn ghost" href="/sm8/addon/org/packs?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}" title="Create &amp; edit packs">Manage packs…</a>
+    </form>
+    <script>(function(){var s=document.getElementById('packSel'),q=document.getElementById('packQty'),l=document.getElementById('qtyLbl');function u(){if(!s||!s.options.length)return;var o=s.options[s.selectedIndex],pm=o&&o.dataset.unit==='per_metre';l.textContent=pm?'Metres':'Quantity';if(pm&&o.dataset.min&&(!q.value||q.value==='1'))q.value=o.dataset.min;}if(s){s.addEventListener('change',u);u();}})();</script>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Supplier materials</h2>
+    <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Send this quote's materials list to a merchant as a price request or order — expanded from the packs, labour excluded.</p>
+    <a class="btn add" href="/sm8/addon/supplier/send/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">📦 Email supplier…</a>
+    <a class="btn ghost" href="/p/{{ p.public_token }}/materials.csv" target="_blank">Download CSV</a>
+  </div>
+
+  <div class="card">
+    <h2>Settings</h2>
+    <form method="post" action="/sm8/addon/settings" class="row" data-autosave>
+      {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <div><label>Valid until (expiry)</label>
+        <input type="date" name="valid_until" value="{{ p.valid_until }}" style="min-width:160px" {% if locked %}disabled{% endif %}></div>
+      <div><label>How the customer sees prices</label>
+        <select name="price_display" {% if locked %}disabled{% endif %}>
+          <option value="line"{% if p.price_display=='line' %} selected{% endif %}>Line item prices</option>
+          <option value="subtotals"{% if p.price_display=='subtotals' %} selected{% endif %}>Group subtotals</option>
+          <option value="totals"{% if p.price_display=='totals' %} selected{% endif %}>Totals only</option>
+          <option value="hidden"{% if p.price_display=='hidden' %} selected{% endif %}>Hide all prices</option>
+        </select></div>
+      <div><label>Overall discount %</label>
+        <input name="overall_discount" value="{{ p.overall_discount_pct|qty }}" inputmode="decimal"
+               style="width:90px" title="A discount off the whole quote (shown as its own line to the customer and on the invoice)" {% if locked %}disabled{% endif %}></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary style="cursor:pointer;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700">Activity</summary>
+      <div style="margin-top:12px">{% include '_activity.html' %}</div>
+    </details>
+  </div>
+
+  <form id="fileForm" method="post" action="/sm8/addon/item/file/add" enctype="multipart/form-data" hidden>
+    {{ ctx() }}<input type="hidden" name="item_id" id="fileItemId">
+    <input type="file" name="file" id="filePick">
+  </form>
+  <form id="secImgForm" method="post" action="/sm8/addon/section/image" enctype="multipart/form-data" hidden>
+    {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="section" id="secImgLabel">
+    <input type="file" name="file" id="secImgPick" accept="image/*">
+  </form>
+
+  <div class="card actbar">
+    <a class="btn ghost" href="{{ base_url }}/p/{{ p.public_token }}" target="proposal-preview">Open customer page ↗</a>
+    <a class="btn ghost" href="{{ base_url }}/p/{{ p.public_token }}/preview.pdf" target="proposal-preview">Preview PDF ↗</a>
+    <a class="btn ghost" href="{{ base_url }}/p/{{ p.public_token }}/materials.csv">Materials list ↓</a>
+  </div>
+</div>
+
+<script>
+function n(v){const x=parseFloat(v);return isNaN(x)?0:x;}
+function gbp(x){return x.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});}
+
+// keep the scroll position across full-page operations (delete / catalog &
+// pack adds / section ops) — explicit anchors (#i<id>, #stages) still win
+const SKEY='shsScroll:'+location.pathname;
+window.addEventListener('pagehide',()=>{try{sessionStorage.setItem(SKEY,
+  String((document.scrollingElement||document.documentElement).scrollTop));}catch(e){}});
+window.addEventListener('DOMContentLoaded',()=>{
+  if(location.hash)return;
+  try{const y=sessionStorage.getItem(SKEY);
+    if(y!==null)(document.scrollingElement||document.documentElement).scrollTop=parseFloat(y);
+  }catch(e){}
+});
+
+// per-line maths: bidirectional margin + live line total (price × qty, less disc %)
+document.querySelectorAll('form.line').forEach(f=>{
+  const c=f.querySelector('.cost-in'),m=f.querySelector('.marg-in'),p=f.querySelector('.price-in'),
+        q=f.querySelector('.qty-in'),d=f.querySelector('.disc-in'),t=f.querySelector('.l-total');
+  if(!p)return;
+  const lineTotal=()=>{if(t)t.textContent='£'+gbp(n(p.value)*n(q&&q.value||1)*(100-n(d&&d.value))/100);};
+  const fromMargin=()=>{const mv=n(m.value);if(mv<100)p.value=(n(c.value)/(1-mv/100)).toFixed(2);lineTotal();};
+  const fromPrice =()=>{const pv=n(p.value);m.value=pv>0?(((pv-n(c.value))/pv)*100).toFixed(1):'0';lineTotal();};
+  if(m)m.addEventListener('input',fromMargin);
+  p.addEventListener('input',fromPrice);
+  if(c)c.addEventListener('input',fromPrice);   // cost edit keeps price, derives margin
+  if(q)q.addEventListener('input',lineTotal);
+  if(d)d.addEventListener('input',lineTotal);
+});
+
+// show/hide the value field when a schedule stage is "remainder"
+document.querySelectorAll('select.ctype').forEach(s=>{
+  s.addEventListener('change',()=>{const v=s.closest('form')?s.closest('form').querySelector('.cval'):null;
+    if(v)v.style.visibility=(s.value==='remainder')?'hidden':'visible';});
+});
+
+// one "…" menu open at a time; close on outside click
+document.querySelectorAll('details.dots').forEach(d=>{
+  d.addEventListener('toggle',()=>{
+    if(!d.open)return;
+    document.querySelectorAll('details.dots').forEach(o=>{if(o!==d)o.open=false;});
+    // flip the menu upward when the trigger sits low in the viewport
+    const menu=d.querySelector('.dotsmenu');
+    if(menu){const r=d.getBoundingClientRect();
+      if(r.top>window.innerHeight*0.55){menu.style.top='auto';menu.style.bottom='36px';}
+      else{menu.style.bottom='auto';menu.style.top='36px';}}
+  });
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('details.dots'))document.querySelectorAll('details.dots').forEach(o=>o.open=false);
+});
+
+// inline catalog type-ahead on the item-code box: pick fills the line
+document.querySelectorAll('form.line .l-code').forEach(inp=>{
+  let menu=null,t=null;
+  function close(){if(menu){menu.remove();menu=null;}}
+  inp.addEventListener('input',()=>{
+    clearTimeout(t);
+    const q=inp.value.trim();
+    if(q.length<2){close();return;}
+    t=setTimeout(()=>{
+      const f=inp.closest('form');
+      const s=f.querySelector('input[name=s]').value;
+      fetch('/sm8/addon/catalog/search.json?q='+encodeURIComponent(q)+'&s='+encodeURIComponent(s))
+        .then(r=>r.json()).then(items=>{
+          close();
+          if(!items.length)return;
+          menu=document.createElement('div');
+          menu.className='dotsmenu';
+          // capped height + scroll: some price-book names run to whole paragraphs
+          menu.style.cssText='width:360px;z-index:40;left:0;right:auto;max-height:280px;overflow-y:auto;overscroll-behavior:contain';
+          items.forEach(it=>{
+            const a=document.createElement('div');
+            a.style.cssText='padding:7px 6px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f3f7;'
+              +'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden';
+            a.title=it.name;
+            a.textContent=(it.code?it.code+' \u00b7 ':'')+it.name+' \u2014 \u00a3'+it.price.toFixed(2);
+            a.onmousedown=e=>{e.preventDefault();
+              inp.value=it.code; f.querySelector('.l-head').value=it.name;
+              const c=f.querySelector('.cost-in'),p=f.querySelector('.price-in'),m=f.querySelector('.marg-in');
+              if(c)c.value=it.cost.toFixed(2); if(p)p.value=it.price.toFixed(2);
+              if(m&&it.price>0)m.value=(((it.price-it.cost)/it.price)*100).toFixed(1);
+              p&&p.dispatchEvent(new Event('input'));
+              close(); queueSave(f);
+            };
+            a.onmouseenter=()=>a.style.background='#eef1f5';
+            a.onmouseleave=()=>a.style.background='';
+            menu.appendChild(a);
+          });
+          const wrap=inp.parentElement; wrap.style.position='relative';
+          menu.style.position='absolute';
+          menu.style.top=(inp.offsetTop+inp.offsetHeight+2)+'px';
+          menu.style.left=inp.offsetLeft+'px';
+          wrap.appendChild(menu);
+        });
+    },250);
+  });
+  inp.addEventListener('blur',()=>setTimeout(close,150));
+});
+
+// ---- autosave: no Save buttons; save on change, refresh the live totals ----
+const ind=document.getElementById('savedInd');
+function setSaved(state){
+  if(!ind)return;
+  ind.className='saved '+(state||'');
+  ind.textContent={busy:'Saving…',ok:'All changes saved',err:'Couldn’t save — retrying on next change'}[state||'ok'];
+}
+function applyTotals(j){
+  if(!j||!j.ok)return;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el&&v!=null)el.textContent=v;};
+  set('grandTotal','£'+j.total);
+  set('iTotal',j.total);set('iSubtotal',j.subtotal);set('iVat',j.vat);
+  set('iCost',j.cost);set('iMargin',j.margin);set('iMarginPct',j.margin_pct);
+  set('iSched',j.sched_total);set('iMonthly',j.monthly);
+  set('iDiscPct',j.discount_pct);set('iDiscAmt',j.discount_amount);
+  const dw=document.getElementById('iDiscWrap');
+  if(dw)dw.style.display=(j.discount_amount&&j.discount_amount!=='0.00')?'':'none';
+  const mw=document.getElementById('monthlyWrap');
+  if(mw)mw.style.display=(j.monthly&&j.monthly!=='0.00')?'':'none';
+}
+const timers=new WeakMap();
+function queueSave(form){
+  clearTimeout(timers.get(form));
+  timers.set(form, setTimeout(()=>save(form), 350));
+}
+var saveSeq=0;
+function save(form){
+  setSaved('busy');
+  const seq=++saveSeq;
+  fetch(form.action,{method:'POST',body:new FormData(form),headers:{'X-Proposals-Ajax':'1'}})
+    .then(r=>r.ok?r.json():Promise.reject(r.status))
+    .then(j=>{if(seq===saveSeq){applyTotals(j);setSaved('ok');}
+      // a section rename used to full-page submit (which ate clicks on the
+      // header ✕); now it autosaves and we refresh the card's stale labels
+      if(/section\/rename$/.test(form.action)){
+        const nm=form.querySelector('input[name=name]').value;
+        const old=form.querySelector('input[name=old]');if(old)old.value=nm;
+        const card=form.closest('.card');
+        if(card)card.querySelectorAll('input[name=section]').forEach(i=>{i.value=nm;});
+      }})
+    .catch(()=>{if(seq===saveSeq)setSaved('err');});
+}
+document.querySelectorAll('form[data-autosave]').forEach(form=>{
+  form.addEventListener('submit',e=>{
+    // allow real submits routed elsewhere (e.g. the Delete button's formaction)
+    var fa=(e.submitter&&e.submitter.formAction)||'';
+    if(/\/(delete|move|duplicate|plus)$/.test(fa))return;
+    e.preventDefault();
+  });
+  form.addEventListener('change',()=>queueSave(form));   // blur / checkbox / select
+});
+
+// Quotient's 🖼 attach: the toolbar icon opens the OS file picker; choosing a
+// file uploads it to that line straight away (one shared hidden form)
+const fForm=document.getElementById('fileForm'),fItem=document.getElementById('fileItemId'),
+      fPick=document.getElementById('filePick');
+document.querySelectorAll('button.attach').forEach(b=>{
+  b.addEventListener('click',()=>{if(!fForm)return;fItem.value=b.dataset.item;fPick.value='';fPick.click();});
+});
+if(fPick)fPick.addEventListener('change',()=>{if(fPick.files.length)fForm.submit();});
+
+// section header image: the section toolbar's picture icon opens the picker
+const sForm=document.getElementById('secImgForm'),sLabel=document.getElementById('secImgLabel'),
+      sPick=document.getElementById('secImgPick');
+document.querySelectorAll('button.secimg').forEach(b=>{
+  b.addEventListener('click',()=>{if(!sForm)return;sLabel.value=b.dataset.section;sPick.value='';sPick.click();});
+});
+if(sPick)sPick.addEventListener('change',()=>{if(sPick.files.length)sForm.submit();});
+
+// Quotient-style armed delete: first click turns the ✕ red, second click
+// really deletes. Delegated in capture phase so EVERY ✕ behaves identically
+// (QA: a per-button binding missed the section-header ✕ for mouse clicks);
+// disarms on any outside click or after 10s.
+document.addEventListener('click',function(e){
+  const b=e.target.closest('button.iconbtn.del');
+  if(!b){
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title=o.dataset.t0||'Delete';});
+    return;
+  }
+  if(!b.classList.contains('armed')){
+    e.preventDefault();e.stopPropagation();
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title=o.dataset.t0||'Delete';});
+    b.dataset.t0=b.dataset.t0||b.title||'Delete';
+    b.classList.add('armed');b.title='Click again to delete';
+    clearTimeout(b._disarm);
+    b._disarm=setTimeout(()=>{b.classList.remove('armed');b.title=b.dataset.t0;},10000);
+  }else{clearTimeout(b._disarm);}   // armed: let the submit through
+},true);
+
+// ---- swap a pack component for another catalogue item ----------------------
+(function(){
+  var PID={{ p.id }}, S='{{ carry.s }}', JOB='{{ carry.job }}', JU='{{ carry.job_uuid }}';
+  document.querySelectorAll('.swap-in').forEach(function(inp){
+    var menu=null,t=null;
+    function close(){if(menu){menu.remove();menu=null;}}
+    function doSwap(catId){
+      var f=document.createElement('form');f.method='post';
+      f.action='/sm8/addon/item/component/swap';f.style.display='none';
+      function add(n,v){var i=document.createElement('input');i.name=n;i.value=v;f.appendChild(i);}
+      add('proposal_id',PID);add('item_id',inp.dataset.item);
+      add('component_id',inp.dataset.comp);add('catalog_id',catId);
+      add('s',S);add('job',JOB);add('job_uuid',JU);
+      document.body.appendChild(f);f.submit();
+    }
+    inp.addEventListener('input',function(){
+      clearTimeout(t);var q=inp.value.trim();if(q.length<2){close();return;}
+      t=setTimeout(function(){
+        fetch('/sm8/addon/catalog/search.json?q='+encodeURIComponent(q)+'&s='+encodeURIComponent(S))
+          .then(function(r){return r.json();}).then(function(items){
+            close();if(!items.length)return;
+            menu=document.createElement('div');menu.className='dotsmenu';
+            menu.style.cssText='width:340px;z-index:40;max-height:260px;overflow-y:auto;position:absolute';
+            items.forEach(function(it){
+              var a=document.createElement('div');
+              a.style.cssText='padding:7px 6px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f3f7';
+              a.textContent=(it.code?it.code+' · ':'')+it.name+' — £'+it.price.toFixed(2);
+              a.onmousedown=function(e){e.preventDefault();doSwap(it.id);};
+              a.onmouseenter=function(){a.style.background='#eef1f5';};
+              a.onmouseleave=function(){a.style.background='';};
+              menu.appendChild(a);
+            });
+            var wrap=inp.parentElement;wrap.style.position='relative';
+            menu.style.top=(inp.offsetTop+inp.offsetHeight+2)+'px';menu.style.left=inp.offsetLeft+'px';
+            wrap.appendChild(menu);
+          });
+      },250);
+    });
+    inp.addEventListener('blur',function(){setTimeout(close,150);});
+  });
+})();
+</script>
+</body></html>

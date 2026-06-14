@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ stage.name }} — Proposal{% endblock %}
+{% block content %}
+<div class="card">
+  {% if state == 'paid' %}
+    <div class="banner">✓ Payment received — thank you.</div>
+    <div class="head">
+      <h1>{{ stage.name }} paid</h1>
+      <div class="sub">Quote #{{ p.number }}{% if amount %} · £{{ '%.2f'|format(amount) }} received{% endif %}</div>
+    </div>
+    <div class="actions" style="text-align:center;padding:26px 36px 30px">
+      <p style="color:var(--muted);font-size:14px">A receipt has been emailed to you. This
+      payment is recorded against your job; the final invoice will net off everything paid.</p>
+      <a class="btn pdf" href="/p/{{ token }}/pdf" target="_blank">⤓ Download your accepted quote (PDF)</a>
+      <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay 💳 View your payments &amp; receiptsamp; download</a>
+    </div>
+
+  {% elif state == 'processing' %}
+    <div class="head">
+      <h1>Confirming your payment…</h1>
+      <div class="sub">{{ stage.name }} · Quote #{{ p.number }}</div>
+    </div>
+    <div class="actions" style="text-align:center;padding:26px 36px 30px">
+      <p style="color:var(--muted);font-size:14px">Your card payment is being confirmed — this
+      usually takes a few seconds. You can safely refresh, or
+      <a href="/p/{{ token }}/pay/{{ stage.id }}">check again</a>.</p>
+    </div>
+
+  {% elif state == 'none' %}
+    <div class="head">
+      <h1>Nothing due</h1>
+      <div class="sub">{{ stage.name }} · Quote #{{ p.number }}</div>
+    </div>
+    <div class="actions" style="text-align:center;padding:26px 36px 30px">
+      <p style="color:var(--muted);font-size:14px">There's nothing to pay on this stage right now.</p>
+      <a class="btn pdf" href="/p/{{ token }}">Back to your quote</a>
+    </div>
+
+  {% else %}{# pay #}
+    <div class="head">
+      <div class="for">For <b>{{ p.customer_name }}</b></div>
+      <h1>{{ stage.name }}</h1>
+      <div class="sub">Quote #{{ p.number }} · accepted</div>
+    </div>
+    <div class="actions" style="padding:26px 36px 6px">
+      {% if error %}<div class="err" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+      <div class="acceptbox" style="text-align:center">
+        <div class="restate">{{ stage.name }} due <b>£{{ '%.2f'|format(amount) }}</b></div>
+        <p style="color:var(--muted);font-size:13.5px;margin:0 0 16px">
+          Pay by card below. Everything paid is recorded against your job and netted off
+          on your final invoice.{% if test_mode %}
+          <br><b style="color:#b42318">TEST MODE — no real money will be taken.</b>{% endif %}
+        </p>
+        <form method="post" action="/p/{{ token }}/pay/{{ stage.id }}/checkout">
+          <button class="btn accept" type="submit">Pay £{{ '%.2f'|format(amount) }} by card →</button>
+        </form>
+        <p style="color:var(--muted);font-size:12px;margin:14px 0 0">
+          🔒 Payments are processed securely by Stripe. We never see your card details.</p>
+      </div>
+    </div>
+    <div class="terms">
+      <h4>Prefer bank transfer?</h4>
+      <p>You can instead pay to {{ company.legal_name or company.name }} ·
+         Sort Code 30-94-55 · Account Number 31351762, quoting Quote #{{ p.number }}
+         ({{ stage.name }}). Call us on {{ company.phone }} if you'd like a hand.</p>
+    </div>
+  {% endif %}
+  <div class="foot">{{ company.name }} · {{ company.web }} · {{ company.phone }}</div>
+</div>
+{% endblock %}

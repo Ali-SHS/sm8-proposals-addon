@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Not found — {{ company.name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="head">
+    <h1>Page not found</h1>
+    <div class="sub">This link may have been mistyped or expired.</div>
+  </div>
+  <div class="actions" style="text-align:center;padding:28px 36px 32px">
+    <p style="color:var(--muted);font-size:14px">We couldn't find that page. If you were sent a
+    quote link, please double-check it — or get in touch and we'll happily resend it.</p>
+    <a class="btn pdf" href="https://{{ company.web }}" target="_blank">Visit {{ company.web }}</a>
+  </div>
+  <div class="foot">{{ company.name }} · {{ company.web }} · {{ company.phone }}</div>
+</div>
+{% endblock %}

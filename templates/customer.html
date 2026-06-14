@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+{% block title %}{{ p.title }} — Proposal{% endblock %}
+{% block content %}
+{% set pd = p.price_display or 'line' %}
+<div class="card">
+  {% if accepted %}<div class="banner">✓ Accepted — thank you. A copy has been emailed to you.</div>{% endif %}
+  <div class="head">
+    <div class="for">For <b>{{ p.customer_name }}</b>{% if p.customer_email %} · {{ p.customer_email }}{% endif %}</div>
+    {% if p.customer_address or p.site_address %}<div class="addrs">
+      {% if p.customer_address %}<div class="addr"><span class="albl">Customer</span>{{ p.customer_address }}</div>{% endif %}
+      {% if p.site_address %}<div class="addr"><span class="albl">Site address</span>{{ p.site_address }}</div>{% endif %}
+    </div>{% endif %}
+    <h1>{{ p.title }}</h1>
+    <div class="sub">Quote #{{ p.number }}{% if p.valid_until %} · valid until {{ p.valid_until|ukdate }}{% endif %}</div>
+  </div>
+
+  <form method="post" action="/p/{{ token }}/accept" id="propForm">
+    <div class="items" id="items">
+      {% for sec in sections %}{% set sidx = loop.index %}
+        {% if sec.kind == 'text' %}
+          <div class="item">
+            {% if sec.heading %}<h3>{{ sec.heading }}</h3>{% endif %}
+            {% if sec.description %}<p>{{ sec.description }}</p>{% endif %}
+          </div>
+        {% elif sec.has_visible %}
+          {% if sec.image_path %}<img class="secimg" src="/p/{{ token }}/section-image/{{ sec.id }}" alt="" loading="lazy">{% endif %}
+          {% if sec.heading %}<div class="sechead"><span class="secname">{{ sec.heading }}</span>{% if pd in ['line','subtotals'] %}<span class="secsub" id="secsub{{ sidx }}">£{{ sec.subtotal|money }}</span>{% endif %}</div>{% endif %}
+          {% if sec.description %}<p class="secdesc">{{ sec.description }}</p>{% endif %}
+          {% macro itemfiles(it) %}
+            {% for f in it.files or [] %}{% if f.is_image %}<img class="itemimg" src="/p/{{ token }}/file/{{ f.id }}/{{ f.filename }}" alt="{{ f.filename }}" loading="lazy">{% endif %}{% endfor %}
+            {% set docs = (it.files or [])|rejectattr('is_image')|list %}
+            {% if docs %}<div class="itemfiles">{% for f in docs %}<a href="/p/{{ token }}/file/{{ f.id }}/{{ f.filename }}" target="_blank">📎 {{ f.filename }}</a>{% endfor %}</div>{% endif %}
+          {% endmacro %}
+          {% for it in sec['items'] %}
+          {% if it.item_type == 'text' and (it.heading or it.description) %}
+          <div class="item">
+            {% if it.heading %}<h3><span>{{ it.heading }}</span></h3>{% endif %}
+            {% if it.description %}<p>{{ it.description }}</p>{% endif %}
+            {{ itemfiles(it) }}
+          </div>
+          {% elif it.item_type == 'subtotal' and pd in ['line','subtotals'] %}
+          <div class="item subtotalrow">
+            <h3 style="display:flex;justify-content:space-between;gap:12px">
+              <span>{{ it.heading or 'Subtotal' }}</span>
+              <span class="subline" data-id="{{ it.id }}" style="font-variant-numeric:tabular-nums">£{{ subs.get(it.id, 0)|money }}</span>
+            </h3>
+          </div>
+          {% elif it.item_type == 'price' and it.customer_visible and (it.heading or it.unit_price) %}
+          {% set line = (it.unit_price * it.qty * (100 - it.discount) / 100) %}
+          <div class="item">
+            <h3>
+              {% if it.is_subscription %}
+              {% elif it.choice_group %}
+                <input type="radio" name="choice_{{ it.choice_group|replace(' ','_') }}" value="{{ it.id }}" class="optline" aria-label="{{ it.heading }}"
+                  data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
+                  data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"
+                  {% if it.default_selected %}checked{% endif %} {% if accepted %}disabled{% endif %}>
+              {% elif it.is_optional %}
+                <input type="checkbox" name="item" value="{{ it.id }}" class="optline" aria-label="{{ it.heading }}"
+                  data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
+                  data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"
+                  {% if it.default_selected %}checked{% endif %} {% if accepted %}disabled{% endif %}>
+              {% endif %}
+              <span>{{ it.heading }}</span>
+            </h3>
+            {% if it.description %}<p>{{ it.description }}</p>{% endif %}
+            {% if it.components %}<ul class="pack">{% for cmp in it.components %}<li>{{ cmp.heading }}{% if cmp.qty and cmp.qty != 1 %} × {{ cmp.qty|qty }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+            {{ itemfiles(it) }}
+            {% if it.choice_group %}<p class="optnote">Choose one option</p>
+            {% elif it.is_optional %}<p class="optnote">Optional — tick to include</p>{% endif %}
+            {% if it.is_subscription %}
+              <div class="priceline"><span class="amt">£{{ line|money }}/month</span></div>
+            {% elif pd == 'line' %}<div class="priceline">
+              {% if it.editable_qty and not accepted %}
+                <span class="qty">qty
+                  <input type="number" id="qty_{{ it.id }}" name="qty_{{ it.id }}" aria-label="Quantity for {{ it.heading }}" value="{{ it.qty|qty }}"
+                    min="0.5" max="999" step="any" class="qin" data-id="{{ it.id }}"
+                    style="width:64px;padding:4px 6px;border:1px solid #e5e7eb;border-radius:6px">
+                  × £{{ it.unit_price|money }}</span>
+              {% elif it.qty and it.qty != 1 %}<span class="qty">{{ it.qty|qty }} × £{{ it.unit_price|money }}</span>{% endif %}
+              {% if it.discount %}<span class="qty">less {{ it.discount|qty }}%</span>{% endif %}
+              <span class="amt" id="amt_{{ it.id }}">£{{ line|money }}</span>
+            </div>{% endif %}
+            {% if not it.is_optional and not it.choice_group and not it.is_subscription %}<span class="fixedline" style="display:none"
+              data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
+              data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"></span>{% endif %}
+          </div>
+          {% endif %}{% endfor %}
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    {% if pd in ['line','subtotals','totals'] %}<div class="totals"><div class="totalbox">
+      <div class="trow"><span>Subtotal</span><span id="tSub">£{{ totals.subtotal|money }}</span></div>
+      <div class="trow discrow" id="tDiscRow" {% if not totals.discount_amount %}style="display:none"{% endif %}><span>Discount <span class="discpct">{{ '%g'|format(totals.discount_pct|float) }}</span>%</span><span>−£<span id="tDisc">{{ totals.discount_amount|money }}</span></span></div>
+      <div class="trow"><span>VAT</span><span id="tVat">£{{ totals.vat|money }}</span></div>
+      <div class="trow grand"><span>Total GBP</span><span id="tTot">£{{ totals.total|money }}</span></div>
+      {% if totals.options_total %}<div class="trow optsrow"><span>Options selected</span><span><span class="optSel">{{ totals.options_selected }}</span> of {{ totals.options_total }}</span></div>{% endif %}
+    </div></div>
+    {% if totals.monthly %}<div class="totals"><div class="totalbox monthlybox">
+      <div class="trow"><span>Monthly plan</span><span></span></div>
+      <div class="trow grand"><span>Total GBP</span><span>£{{ totals.monthly|money }} <span class="permo">per month</span></span></div>
+    </div></div>{% endif %}
+    {% endif %}
+
+    {% if not accepted %}
+    <div class="actions" id="accept">
+      {% if declined_ev %}<div class="declinednote">You declined this quote{% if declined_ev.at %} on {{ declined_ev.at.strftime('%d %B %Y') }}{% endif %}.
+        Changed your mind? You can still accept below — or call us on {{ company.phone }}.</div>{% endif %}
+      {% if error %}<div class="err">{{ error }}</div>{% endif %}
+      <div class="acceptbox">
+        <div class="restate">{% if pd != 'hidden' %}Total <b id="aTot">£{{ totals.total|money }}</b>{% else %}<b>Your quote</b>{% endif %}{% if totals.options_total %} <span class="acount">(<span class="optSel">{{ totals.options_selected }}</span> of {{ totals.options_total }} options selected)</span>{% endif %}{% if totals.monthly and pd != 'hidden' %} <span class="acount">+ £{{ totals.monthly|money }}/month</span>{% endif %}</div>
+        <div class="arow2">
+          <span class="fldc"><label for="comments">Comments <small>(optional)</small></label>
+            <textarea id="comments" name="comments" rows="2" maxlength="2000" placeholder="Anything we should know?" {% if preview %}disabled{% endif %}></textarea></span>
+          <span class="fldc"><label for="order_ref">Order / reference number <small>(optional)</small></label>
+            <input id="order_ref" name="order_ref" maxlength="100" placeholder="e.g. PO 1234" {% if preview %}disabled{% endif %}></span>
+        </div>
+        <input class="sig" id="sigName" name="signature" placeholder="Type your full name" autocomplete="name" aria-label="Type your full name to sign" {% if preview %}disabled{% endif %}>
+        <label class="consent"><input type="checkbox" id="agreeBox" name="agree" {% if preview %}disabled{% endif %}>
+          <span>Yes, I <b id="consentName">…</b> agree to and accept this proposal, on <span id="consentDate"></span>.
+            This forms a binding agreement on the terms below; you have a 14-day cancellation right.</span></label>
+        <div class="accept-row">
+          <button class="btn accept" type="submit" id="acceptBtn" {% if preview %}disabled{% endif %}>Accept Proposal</button>
+          <a class="btn pdf" href="/p/{{ token }}/preview.pdf" target="_blank">⤓ Download PDF</a>
+        </div>
+        {% if not preview %}<a class="declinelink" id="declineLink" href="#decline">Decline this proposal…</a>{% endif %}
+      </div>
+      {% if preview %}<p class="prevnote">Preview — the accept and decline buttons are switched off here.</p>{% endif %}
+    </div>
+    {% else %}
+    <div class="actions"><a class="btn pdf" href="/p/{{ token }}/pdf" target="_blank">⤓ Download PDF</a> <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay 💳 View your payments &amp; receiptsamp; download</a></div>
+    {% endif %}
+  </form>
+
+  {% if not accepted and not preview %}
+  <div class="declinebox" id="decline" hidden>
+    <form method="post" action="/p/{{ token }}/decline">
+      <label for="declReason">Sorry it’s not right — tell us why? <small>(optional)</small></label>
+      <textarea id="declReason" name="reason" rows="2" maxlength="500" placeholder="e.g. gone with another quote, price, timing…"></textarea>
+      <div class="accept-row" style="margin-top:10px">
+        <button class="btn decline" type="submit">Decline this proposal</button>
+        <button class="btn pdf" type="button" id="declineCancel">Cancel</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="qa" id="qa">
+    <h4>Questions &amp; answers</h4>
+    {% for q in questions %}
+    <div class="qrow"><span class="qwhen">{{ q.at.strftime('%d %b') }}</span><span class="qtext">{{ q.detail }}</span><span class="qnote">— we’ll reply by email</span></div>
+    {% endfor %}
+    {% if not preview %}
+    <form method="post" action="/p/{{ token }}/question" class="qform">
+      <input name="question" maxlength="1000" placeholder="Ask a question about this quote…" required>
+      <button class="btn pdf" type="submit">Send</button>
+    </form>
+    {% else %}{% if not questions %}<p class="qempty">No questions yet — customers can ask here.</p>{% endif %}{% endif %}
+  </div>
+
+  <div class="terms">
+    {% if pd != 'hidden' %}<h4>Payment schedule</h4>
+    <div class="sched">
+      {% for s in schedule.rows %}
+      <div class="srow{% if s.is_grant %} grant{% endif %}">
+        <span class="sbadge">{{ loop.index }}/{{ schedule.rows|length }}</span>
+        <span class="sname">{{ s.name }}{% if s.is_grant %} <span class="granttag">not payable</span>{% endif %}{% if s.basis %} <span class="sbasis">· {{ s.basis }}</span>{% endif %}</span>
+        <span class="samt" data-ct="{{ s.calc_type }}" data-val="{{ s.value|float }}" data-grant="{{ 1 if s.is_grant else 0 }}">£{{ s.amount|money }}</span>
+        {% if s.description %}<div class="sdesc">{{ s.description }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="srow stot">
+        <span class="sname">Total</span>
+        <span class="samt" id="schedTot">£{{ schedule.total|money }}</span>
+      </div>
+    </div>
+    <p class="schednote">Payments to: {{ company.legal_name or company.name }} ·
+       Sort Code 30-94-55 · Account Number 31351762. A deposit becomes payable on acceptance for
+       quotes over £1,000; smaller jobs are settled on completion.</p>{% endif %}
+    <h4>Warranty</h4><p>All work is covered by a 12-month parts &amp; labour warranty.</p>
+    <h4>Disclaimer</h4>
+    <p>This is a fixed quote based on the details described and does not include remedial work for
+    unforeseen circumstances, which would be charged at £55/hr plus materials + VAT, agreed beforehand.</p>
+  </div>
+  <div class="foot">{{ company.name }} · {{ company.web }} · {{ company.phone }}</div>
+</div>
+{% endblock %}
+
+{% block script %}<script>
+const ODP={{ totals.discount_pct|float }};   // whole-quote discount %
+function gbp(n){return n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function lineValue(el){
+  // unit × qty (live qty input if the line allows it) less % discount
+  var qi=document.getElementById('qty_'+el.dataset.id);
+  var qty=qi?parseFloat(qi.value||el.dataset.qty):parseFloat(el.dataset.qty||1);
+  if(isNaN(qty)||qty<=0)qty=parseFloat(el.dataset.qty||1);
+  return parseFloat(el.dataset.unit||0)*qty*(100-parseFloat(el.dataset.disc||0))/100;
+}
+function recalc(){
+  let sub=0,vat=0; const secs={};
+  function count(el){
+    const l=lineValue(el);sub+=l;vat+=l*parseFloat(el.dataset.vat||0)/100;
+    if(el.dataset.sec)secs[el.dataset.sec]=(secs[el.dataset.sec]||0)+l;
+    const amt=document.getElementById('amt_'+el.dataset.id);if(amt)amt.textContent='£'+gbp(l);
+  }
+  let run=0;
+  document.querySelectorAll('.fixedline,input.optline,.subline').forEach(el=>{
+    if(el.classList.contains('subline')){el.textContent='£'+gbp(run);run=0;return;}
+    if(el.classList.contains('optline')&&!el.checked)return;
+    run+=lineValue(el);count(el);
+  });
+  document.querySelectorAll('span.secsub').forEach(el=>{
+    el.textContent='£'+gbp(secs[el.id.replace('secsub','')]||0);});
+  // whole-quote discount: scale the one-off lines + their VAT uniformly
+  const disc=sub*ODP/100, vatNet=vat*(100-ODP)/100, tot=(sub-disc)+vatNet;
+  const setTxt=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  setTxt('tSub','£'+gbp(sub));setTxt('tDisc',gbp(disc));setTxt('tVat','£'+gbp(vatNet));
+  setTxt('tTot','£'+gbp(tot));setTxt('aTot','£'+gbp(tot));
+  const nsel=document.querySelectorAll('input[type=checkbox].optline:checked').length;
+  document.querySelectorAll('.optSel').forEach(e=>e.textContent=nsel);
+  document.querySelectorAll('input.optline').forEach(el=>{var it=el.closest('.item');if(it)it.classList.toggle('excluded',!el.checked);});
+  recalcSchedule(tot);
+}
+// Mirror models.compute_schedule so the schedule ALWAYS reconciles to the live
+// total: fixed £ stays put, % of total scales, % of post-grant scales off
+// (total − fixed grant stages), and remainder rows absorb whatever is left —
+// the balance line was previously frozen at its server-rendered figure.
+function recalcSchedule(tot){
+  const els=[...document.querySelectorAll('.samt[data-ct]')];
+  if(!els.length)return;
+  let grant=0;
+  els.forEach(e=>{if(e.dataset.ct==='fixed'&&e.dataset.grant==='1')grant+=parseFloat(e.dataset.val||0);});
+  const post=tot-grant;
+  let allocated=0; const rem=[];
+  els.forEach(e=>{
+    const v=parseFloat(e.dataset.val||0); let amt;
+    if(e.dataset.ct==='fixed')amt=v;
+    else if(e.dataset.ct==='pct_post_grant')amt=post*v/100;
+    else if(e.dataset.ct==='remainder'){rem.push(e);return;}
+    else amt=tot*v/100;
+    e.dataset.amt=amt; allocated+=amt;
+  });
+  rem.forEach(e=>{const amt=tot-allocated; e.dataset.amt=amt; allocated+=amt;});
+  let sum=0;
+  els.forEach(e=>{const a=parseFloat(e.dataset.amt||0); e.textContent='£'+gbp(a); sum+=a;});
+  const st=document.getElementById('schedTot'); if(st) st.textContent='£'+gbp(sum);
+}
+document.querySelectorAll('input.optline').forEach(c=>c.addEventListener('change',recalc));
+document.querySelectorAll('input.qin').forEach(q=>q.addEventListener('input',recalc));
+recalc();
+
+// ---- Quotient-style accept: typed name + consent box drive the button ----
+const sigName=document.getElementById('sigName'),agreeBox=document.getElementById('agreeBox'),
+      acceptBtn=document.getElementById('acceptBtn'),consentName=document.getElementById('consentName'),
+      consentDate=document.getElementById('consentDate');
+function stampConsent(){
+  if(!consentDate)return;
+  const d=new Date();
+  consentDate.textContent=d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})
+    +' at '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+function syncAccept(){
+  if(!acceptBtn||!sigName||sigName.disabled)return;
+  const nm=sigName.value.trim();
+  if(consentName)consentName.textContent=nm||'…';
+  acceptBtn.disabled=!(nm&&agreeBox&&agreeBox.checked);
+}
+if(sigName){sigName.addEventListener('input',syncAccept);}
+if(agreeBox){agreeBox.addEventListener('change',()=>{stampConsent();syncAccept();});}
+stampConsent();syncAccept();
+const pf=document.getElementById('propForm');
+if(pf)pf.addEventListener('submit',e=>{
+  if(!sigName||sigName.disabled)return;
+  if(!(sigName.value.trim()&&agreeBox&&agreeBox.checked)){
+    e.preventDefault();syncAccept();
+    sigName.focus();
+    return;
+  }
+  // double-click guard: the server lock is atomic too, but don't even send twice
+  if(acceptBtn){acceptBtn.disabled=true;acceptBtn.textContent='Accepting…';}
+});
+
+// decline reveal
+const dl=document.getElementById('declineLink'),db=document.getElementById('decline');
+if(dl&&db){dl.addEventListener('click',e=>{e.preventDefault();db.hidden=false;db.scrollIntoView({behavior:'smooth'});});}
+const dc=document.getElementById('declineCancel');
+if(dc&&db){dc.addEventListener('click',()=>{db.hidden=true;});}
+</script>{% endblock %}

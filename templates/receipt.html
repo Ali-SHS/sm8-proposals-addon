@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+ @page{size:A4;margin:14mm 14mm 16mm;
+   @bottom-center{content:"{{ company.legal_name }} · {{ company.web }} · {{ company.phone }}";
+     font-family:"DejaVu Sans",sans-serif;font-size:7.5px;color:#9aa3af}}
+ *{box-sizing:border-box}
+ body{font-family:"DejaVu Sans",Helvetica,Arial,sans-serif;color:#222;font-size:10.5px;line-height:1.5;margin:0}
+ .sidebar{float:right;width:30%}
+ .logo{text-align:right;margin-bottom:18px}
+ .logo img{width:158px}
+ .sf{margin-bottom:11px}
+ .sf .lab{color:#9aa3af;font-size:7.5px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
+ .sf .val{font-size:10px;color:#333}
+ .sf .val.b{font-weight:700}
+ .sf .lk{color:#3a9b4e;word-break:break-word}
+ .main{margin-right:34%;position:relative}
+ h1{font-size:21px;font-weight:700;margin:0 0 4px;line-height:1.25}
+ .subttl{color:#8a8a8a;font-size:10px;margin:0 0 18px}
+ /* PAID stamp — echoes the ServiceM8 paid-invoice stamp */
+ .stamp{position:absolute;top:120px;left:8px;border:4px solid #1a7f37;color:#1a7f37;
+   font-size:40px;font-weight:800;letter-spacing:4px;padding:4px 22px;border-radius:10px;
+   transform:rotate(-13deg);opacity:.82;text-transform:uppercase;font-family:"DejaVu Sans",sans-serif}
+ table.line{width:100%;border-collapse:collapse;border-top:1px solid #e6e6e6;margin-top:6px}
+ table.line td{padding:11px 0;border-bottom:1px solid #e6e6e6;vertical-align:top}
+ table.line td.r{text-align:right;font-variant-numeric:tabular-nums}
+ table.line td.lab{color:#8a8a8a}
+ .tot{margin-top:14px}
+ .trow{display:flex;justify-content:flex-end}
+ .trow .lab{align-self:center;text-align:right;padding:7px 13px;font-size:11px}
+ .trow .box{flex:0 0 110px;background:#f4f5f6;border-left:1px solid #e6e6e6;text-align:right;padding:7px 11px;font-size:11px}
+ .trow.paid .lab,.trow.paid .box{color:#1a7f37}
+ .trow.grand .lab{font-weight:700;font-size:13.5px}
+ .trow.grand .box{font-weight:700;font-size:13.5px;border-top:2px solid #222;background:#fff;border-left:none;padding-top:9px}
+ .note{margin:26px 0 4px;color:#666;font-size:9.5px;clear:both}
+</style></head><body>
+
+<div class="sidebar">
+  <div class="logo"><img src="logo.png" alt="Company logo"></div>
+  <div class="sf"><div class="lab">From</div>
+    <div class="val b">{{ company.legal_name }}</div>
+    <div class="val">{% for l in company.address_lines %}{{ l }}<br>{% endfor %}
+      <span class="lk">{{ company.web }}</span></div></div>
+  <div class="sf"><div class="lab">Phone</div><div class="val lk">{{ company.phone }}</div></div>
+  <div class="sf"><div class="lab">Company Number</div><div class="val">{{ company.company_number }}</div></div>
+  <div class="sf"><div class="lab">VAT Number</div><div class="val">{{ company.vat_number }}</div></div>
+  <div class="sf"><div class="lab">For</div><div class="val b">{{ prop.customer_name }}</div></div>
+  {% if prop.customer_email %}<div class="sf"><div class="lab">Email</div><div class="val lk">{{ prop.customer_email }}</div></div>{% endif %}
+  <div class="sf"><div class="lab">Quote Number</div><div class="val">{{ prop.number }}</div></div>
+  <div class="sf"><div class="lab">Receipt Date</div><div class="val">{{ paid_on.strftime('%d %B %Y') if paid_on else '' }}</div></div>
+</div>
+
+<div class="main">
+  <h1>Payment receipt</h1>
+  <div class="subttl">{{ stage_name }} · Quote #{{ prop.number }}</div>
+  <div class="stamp">Paid</div>
+
+  <table class="line">
+    <tr><td><b>{{ stage_name }}</b></td><td class="r"><b>£{{ '%.2f'|format(amount) }}</b></td></tr>
+    <tr><td class="lab">Paid on</td><td class="r lab">{{ paid_on.strftime('%d %B %Y, %H:%M') if paid_on else '' }} UTC</td></tr>
+    <tr><td class="lab">Method</td><td class="r lab">Card payment via Stripe</td></tr>
+    {% if reference %}<tr><td class="lab">Reference</td><td class="r lab">{{ reference }}</td></tr>{% endif %}
+  </table>
+
+  <div class="tot">
+    <div class="trow"><div class="lab">Quote total (inc VAT)</div><div class="box">£{{ '%.2f'|format(quote_total) }}</div></div>
+    <div class="trow paid"><div class="lab">Paid to date</div><div class="box">£{{ '%.2f'|format(paid_to_date) }}</div></div>
+    <div class="trow grand"><div class="lab">Outstanding</div><div class="box">£{{ '%.2f'|format(outstanding) }}</div></div>
+  </div>
+
+  <p class="note">This is a receipt for a payment received — not a VAT invoice. Your full VAT invoice
+    is issued by {{ company.legal_name or company.name }} on completion of the works and shows all
+    payments netted off against the total.</p>
+</div>
+</body></html>

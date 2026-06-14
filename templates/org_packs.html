@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Material packs — Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
+   padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:860px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:12px}
+ .tplhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .tplhead .nm{font-size:16px;font-weight:800;flex:1;min-width:200px}
+ .tplhead .nm small{font-weight:500;color:var(--muted)}
+ .badge{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--bg);color:var(--muted)}
+ .badge.app{background:#eaf2fb;color:var(--accent)}
+ .badge.pm{background:#fdf1e3;color:#9a5b00}
+ .badge.flat{background:#e8f5ee;color:var(--brand)}
+ .badge.off{background:#f1f1f1;color:#999}
+ .price{font-weight:800;font-variant-numeric:tabular-nums}
+ .sec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:18px 2px 8px}
+ .iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:#fff;
+   border:1px solid #cfd6df;border-radius:6px;cursor:pointer;font-size:14px;line-height:1;color:#4a5564;padding:0;font-weight:700}
+ .iconbtn:hover{background:#eef1f5}
+ .iconbtn.del:hover{border-color:#e7a5a5;color:var(--red)}
+ .iconbtn.del.armed,.iconbtn.del.armed:hover{background:#e02b20;border-color:#e02b20;color:#fff}
+ details.dots{position:relative}
+ details.dots>summary{list-style:none}
+ details.dots>summary::-webkit-details-marker{display:none}
+ .dotsmenu{position:absolute;right:0;top:34px;z-index:25;background:#fff;border:1px solid var(--line);
+   border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;width:190px}
+ .dotsmenu form{margin:0}
+ .pmi{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;font-size:13.5px;border-radius:6px;cursor:pointer;color:var(--ink)}
+ .pmi:hover{background:#eef1f5}
+ .note{background:#eef4fb;border:1px solid #cfe0f3;color:#244;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+ .empty{color:var(--muted)}
+ h1{font-size:17px;margin:0}
+</style></head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px">
+    <a class="btn ghost" href="/sm8/addon?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to proposals</a>
+    <h1>Settings — Material packs</h1>
+  </div>
+  <form method="post" action="/sm8/addon/org/packs/new">{{ ctx() }}
+    <button class="btn add" type="submit">＋ Add pack</button>
+  </form>
+</header>
+
+<div class="wrap">
+  <div class="note">A <b>pack</b> is a reusable line that pulls in its own materials — a heat-pump
+    appliance (unit + feet + controls) with its minimum-materials pack riding along, or per-metre
+    pipework with a stock-length round-up and a minimum length. Prices come live from your catalogue
+    (cost ← Odoo). Build one here, then drop it into any quote from the builder's “Add a pack”.</div>
+
+  {% set sections = packs|map(attribute='section')|list %}
+  {% for sec in packs|groupby('section') %}
+  <div class="sec">{{ sec.grouper or 'Other' }}</div>
+  {% for p in sec.list %}
+  <div class="card">
+    <div class="tplhead">
+      <span class="nm">{{ p.name }}{% if not p.active %} <small>(inactive)</small>{% endif %}<br>
+        <small>~{{ p.member_count }} item(s){% if p.min_qty %} · min {{ p.min_qty|qty }}m{% endif %}</small></span>
+      {% if p.unit=='per_metre' %}<span class="badge pm">per metre</span>{% endif %}
+      {% if p.pricing_mode=='flat_rate' %}<span class="badge flat">flat price</span>{% endif %}
+      {% if not p.active %}<span class="badge off">inactive</span>{% endif %}
+      <span class="price">from £{{ p.price_from|money }}</span>
+      <a class="btn ghost" href="/sm8/addon/org/packs/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Edit</a>
+      <details class="dots">
+        <summary class="iconbtn" title="More">…</summary>
+        <div class="dotsmenu">
+          <form method="post" action="/sm8/addon/org/packs/duplicate">{{ ctx() }}<input type="hidden" name="pack_id" value="{{ p.id }}"><button class="pmi">⧉ Duplicate</button></form>
+        </div>
+      </details>
+      <form method="post" action="/sm8/addon/org/packs/delete" style="margin:0">{{ ctx() }}<input type="hidden" name="pack_id" value="{{ p.id }}"><button class="iconbtn del" title="Delete">✕</button></form>
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="card empty">No packs yet — add one above.</div>
+  {% endfor %}
+</div>
+
+<script>
+document.addEventListener('click',function(e){
+  const b=e.target.closest('button.iconbtn.del');
+  if(!b){document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{o.classList.remove('armed');o.title='Delete';});return;}
+  if(!b.classList.contains('armed')){
+    e.preventDefault();e.stopPropagation();
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{o.classList.remove('armed');o.title='Delete';});
+    b.classList.add('armed');b.title='Click again to delete';
+    clearTimeout(b._disarm);b._disarm=setTimeout(()=>{b.classList.remove('armed');b.title='Delete';},10000);
+  }else{clearTimeout(b._disarm);}
+},true);
+document.addEventListener('click',e=>{if(!e.target.closest('details.dots'))document.querySelectorAll('details.dots').forEach(o=>o.open=false);});
+</script>
+</body></html>

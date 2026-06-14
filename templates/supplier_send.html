@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Email supplier — Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:760px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+ h1{font-size:17px;margin:0}
+ h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 12px}
+ label{font-size:13px}
+ input,select,textarea{padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:#fff;font-family:inherit}
+ .tchoice{display:flex;gap:8px;flex-wrap:wrap}
+ .tchoice label{display:flex;align-items:center;gap:6px;border:1px solid #cfd6df;border-radius:8px;padding:7px 11px;cursor:pointer}
+ .ok{background:#e8f5ee;border:1px solid #b6e0c6;color:#1a7f37;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+ .err{background:#fde8e8;border:1px solid #f3c2c2;color:var(--red);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+ .muted{color:var(--muted)}
+ table{margin-top:8px}
+</style></head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+
+<header class="shell">
+  <a class="btn ghost" href="/sm8/addon/edit/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to quote</a>
+  <h1>Email supplier — Quote #{{ p.number }}</h1>
+</header>
+
+<div class="wrap">
+  {% if sent %}<div class="ok">✓ {{ sent }}</div>{% endif %}
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+
+  {% if not rows %}
+  <div class="card muted">This quote has no materials to request yet — add some packs or material lines first.</div>
+  {% else %}
+  <form method="post" action="/sm8/addon/supplier/send/{{ p.id }}">
+    {{ ctx() }}
+    <div class="card">
+      <h2>What to send</h2>
+      <div class="tchoice">
+        {% for key, label, uuid in templates %}
+        <label><input type="radio" name="template" value="{{ key }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Supplier</h2>
+      <select name="supplier_id" style="min-width:280px">
+        {% for s in suppliers %}
+        <option value="{{ s.id }}"{% if not s.email %} disabled{% endif %}>{{ s.name }}{% if s.email %} — {{ s.email }}{% else %} (no email — add one){% endif %}</option>
+        {% endfor %}
+      </select>
+      <a class="btn ghost" href="/sm8/addon/org/suppliers?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}" style="margin-left:8px">Manage suppliers…</a>
+      <div style="margin-top:12px"><label class="muted">Optional message (added above the parts list)</label><br>
+        <textarea name="message" rows="2" style="width:100%" placeholder="e.g. For delivery to site w/c Monday. Please confirm availability."></textarea></div>
+    </div>
+
+    <div class="card">
+      <h2>Materials ({{ rows|length }} part(s))</h2>
+      <p class="muted" style="margin:0">Expanded from the quote's packs &amp; lines, labour excluded. This table is included in the email; a copy is filed on the ServiceM8 job and CC'd to the office.</p>
+      {{ table|safe }}
+    </div>
+
+    <button class="btn add" type="submit">📦 Send to supplier</button>
+  </form>
+  {% endif %}
+</div>
+</body></html>

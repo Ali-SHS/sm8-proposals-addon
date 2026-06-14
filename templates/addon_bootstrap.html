@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://platform.servicem8.com/sdk/1.0/sdk.css">
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<style>
+ body{margin:0;display:flex;align-items:center;justify-content:center;height:96vh;
+   font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#6b7280}
+</style>
+<script>
+ try { var client = SMClient.init(); client.resizeWindow(1000, 660); } catch (e) {}
+ window.location.replace({{ url|tojson }});
+</script>
+<noscript><a href="{{ url }}">Open Proposals</a></noscript>
+</head>
+<body>Loading Proposals…</body></html>

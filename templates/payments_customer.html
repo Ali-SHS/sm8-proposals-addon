@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Your payments — Quote #{{ p.number }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="head">
+    <div class="for">For <b>{{ p.customer_name }}</b></div>
+    <h1>Your payments</h1>
+    <div class="sub">Quote #{{ p.number }}{% if p.title %} · {{ p.title }}{% endif %}</div>
+  </div>
+
+  {% if not cp or not cp.rows %}
+    <div class="actions" style="text-align:center;padding:26px 36px 30px">
+      <p style="color:var(--muted);font-size:14px">No payment schedule is set on this quote yet.</p>
+      <a class="btn pdf" href="/p/{{ token }}">Back to your quote</a>
+    </div>
+  {% else %}
+    <div class="totals"><div class="totalbox">
+      <div class="trow"><span>Total</span><span>£{{ cp.total_payable|money }}</span></div>
+      <div class="trow" style="color:var(--brand)"><span>Paid to date</span><span>£{{ cp.paid|money }}</span></div>
+      <div class="trow grand"><span>Outstanding</span><span>£{{ cp.outstanding|money }}</span></div>
+    </div></div>
+
+    <div class="terms">
+      <h4>Payment schedule</h4>
+      <div class="sched">
+        {% for r in cp.rows %}
+        <div class="srow{% if r.is_grant %} grant{% endif %}">
+          <span class="sbadge">{{ loop.index }}/{{ cp.rows|length }}</span>
+          <span class="sname">{{ r.name }}
+            {% if r.status == 'paid' %}<span class="granttag" style="background:#e8f5ee;color:#1a7f37">paid {{ r.paid_on|ukdate }}</span>
+            {% elif r.status == 'requested' %}<span class="granttag" style="background:#eaf2f8;color:#0e5a8a">requested</span>
+            {% elif r.status == 'grant' %}<span class="granttag">grant</span>
+            {% else %}<span class="granttag">outstanding</span>{% endif %}
+            <span class="sbasis">· {{ r.when }}</span>
+          </span>
+          <span class="samt">£{{ r.amount|money }}</span>
+          <div class="sdesc" style="margin-left:41px;border:0;padding:6px 0 0">
+            {% if r.status == 'paid' and r.receipt_url %}
+              <a class="btn pdf" style="padding:7px 14px;font-size:13px" href="{{ r.receipt_url }}" target="_blank">⤓ Receipt</a>
+            {% elif r.status != 'grant' and r.pay_url and stripe_ok %}
+              <a class="btn accept" style="padding:8px 16px;font-size:13px" href="{{ r.pay_url }}">Pay £{{ r.amount|money }} →</a>
+            {% elif r.status != 'grant' and not stripe_ok %}
+              <span style="color:var(--muted);font-size:12.5px">Payable by bank transfer — see your quote.</span>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="schednote">Each card payment is receipted above. Your full VAT invoice is issued on
+        completion and shows every payment netted off. Prefer bank transfer? Pay
+        {{ company.legal_name or company.name }} · Sort Code 30-94-55 · Account Number 31351762,
+        quoting Quote #{{ p.number }}.</p>
+    </div>
+    <div class="actions" style="text-align:center;padding:6px 36px 26px">
+      <a class="btn pdf" href="/p/{{ token }}">Back to your quote</a>
+    </div>
+  {% endif %}
+  <div class="foot">{{ company.name }} · {{ company.web }} · {{ company.phone }}</div>
+</div>
+{% endblock %}

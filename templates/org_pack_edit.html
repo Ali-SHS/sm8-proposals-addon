@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Edit pack — Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
+   padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .shell .grandlbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+ .shell .grand{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+ .saved{font-size:12.5px;color:#8a94a2;margin-left:8px}
+ .saved.ok{color:var(--brand)}.saved.busy{color:#b26a00}.saved.err{color:var(--red)}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:900px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+ h1{font-size:17px;margin:0}
+ h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 12px}
+ label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+ input,select,textarea{padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:#fff;font-family:inherit}
+ .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+ .row>div{display:flex;flex-direction:column}
+ .mrow{display:flex;gap:8px;align-items:flex-end;padding:8px 0;border-bottom:1px solid #f0f3f7;flex-wrap:wrap;position:relative}
+ .mrow .mh{flex:1;min-width:160px}
+ .mrow .live{font-size:11px;color:var(--muted);min-width:130px}
+ .mrow .live b{color:var(--ink)}
+ .childtag{font-size:11px;font-weight:700;color:var(--accent);background:#eaf2fb;border-radius:6px;padding:2px 8px}
+ .iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:#fff;
+   border:1px solid #cfd6df;border-radius:6px;cursor:pointer;font-size:14px;line-height:1;color:#4a5564;padding:0;font-weight:700}
+ .iconbtn:hover{background:#eef1f5}
+ .iconbtn.del:hover{border-color:#e7a5a5;color:var(--red)}
+ .iconbtn.del.armed,.iconbtn.del.armed:hover{background:#e02b20;border-color:#e02b20;color:#fff}
+ .prev{border-top:1px solid var(--line);margin-top:6px}
+ .pl{display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid #f0f3f7;font-size:13.5px}
+ .pl .pn{font-weight:700}
+ .pl .pc{color:var(--muted);font-size:12px}
+ .pl .pp{font-variant-numeric:tabular-nums;font-weight:700}
+ .muted{color:var(--muted)}
+ .hint{font-size:11.5px;color:var(--muted);margin-top:6px}
+ .menu{position:absolute;z-index:40;background:#fff;border:1px solid var(--line);border-radius:10px;
+   box-shadow:0 8px 24px rgba(0,0,0,.12);width:360px;max-height:280px;overflow-y:auto}
+ .menu .mi{padding:7px 8px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f3f7}
+ .menu .mi:hover{background:#eef1f5}
+</style></head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+{% set ppr = preview|sum(attribute='unit_price') %}
+{% set pco = preview|sum(attribute='cost_price') %}
+
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px">
+    <a class="btn ghost" href="/sm8/addon/org/packs?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← All packs</a>
+    <h1>Edit pack</h1>
+    <span id="savedInd" class="saved">saved</span>
+  </div>
+  <div style="text-align:right">
+    <div class="grandlbl">Pack price{% if pack.unit=='per_metre' %} (at {{ (pack.min_qty or 1)|qty }}m){% endif %}</div>
+    <div class="grand">£<span id="ptot">{{ ppr|money }}</span></div>
+    <div class="grandlbl">cost £<span id="pcost">{{ pco|money }}</span></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <h2>Pack settings</h2>
+    <form method="post" action="/sm8/addon/org/packs/update" class="row asave">
+      {{ ctx() }}<input type="hidden" name="pack_id" value="{{ pack.id }}">
+      <div style="flex:1;min-width:220px"><label>Pack name</label>
+        <input name="name" value="{{ pack.name }}" style="width:100%"></div>
+      <div><label>Section</label>
+        <select name="section">
+          {% for sname in ['Appliances','Materials','Labour','Other'] %}
+          <option value="{{ sname }}"{% if pack.section==sname %} selected{% endif %}>{{ sname }}</option>{% endfor %}
+        </select></div>
+      <div><label>Scales by</label>
+        <select name="unit" id="unitSel">
+          <option value="each"{% if pack.unit=='each' %} selected{% endif %}>Each (fixed qty)</option>
+          <option value="per_metre"{% if pack.unit=='per_metre' %} selected{% endif %}>Per metre</option>
+        </select></div>
+      <div id="minWrap" style="{% if pack.unit!='per_metre' %}display:none{% endif %}"><label>Min metres</label>
+        <input name="min_qty" value="{{ pack.min_qty|qty if pack.min_qty is not none else '' }}" style="width:90px" placeholder="e.g. 3"></div>
+      <div><label>Pricing</label>
+        <select name="pricing_mode" id="pmSel">
+          <option value="cost_plus"{% if pack.pricing_mode!='flat_rate' %} selected{% endif %}>Cost + margin (live)</option>
+          <option value="flat_rate"{% if pack.pricing_mode=='flat_rate' %} selected{% endif %}>Flat price</option>
+        </select></div>
+      <div id="flatWrap" style="{% if pack.pricing_mode!='flat_rate' %}display:none{% endif %}"><label>Flat sell £</label>
+        <input name="flat_sell_price" value="{{ pack.flat_sell_price|money if pack.flat_sell_price is not none else '' }}" style="width:100px"></div>
+      <div><label>Default VAT</label>
+        <select name="vat_rate">
+          <option value=""{% if pack.vat_rate is none %} selected{% endif %}>20% (standard)</option>
+          <option value="20"{% if pack.vat_rate==20 %} selected{% endif %}>20%</option>
+          <option value="0"{% if pack.vat_rate==0 %} selected{% endif %}>0% (grant)</option>
+          <option value="5"{% if pack.vat_rate==5 %} selected{% endif %}>5%</option>
+        </select></div>
+      <div><label>Active</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink)">
+          <input type="checkbox" name="active" {% if pack.active %}checked{% endif %}> shown in builder</label></div>
+    </form>
+    <div class="hint">Description (shown under the bundled line to the customer):</div>
+    <form method="post" action="/sm8/addon/org/packs/update" class="asave" style="margin-top:4px">
+      {{ ctx() }}<input type="hidden" name="pack_id" value="{{ pack.id }}">
+      <textarea name="description" rows="2" style="width:100%" placeholder="e.g. Air source heat pump, supplied with mounting feet and controls.">{{ pack.description or '' }}</textarea>
+    </form>
+  </div>
+
+  <div class="card" id="members">
+    <h2>Pack contents</h2>
+    {% for m in pack.members %}
+    <div class="mrow">
+      <form method="post" action="/sm8/addon/org/packs/member/update" class="asave" style="display:contents">
+        {{ ctx() }}<input type="hidden" name="member_id" value="{{ m.id }}">
+        {% if m.child_pack_id %}
+        <span class="childtag">↳ pack</span>
+        <div class="mh"><label>Shown as</label><input name="heading" value="{{ m.heading or m.child_name }}" style="width:100%"></div>
+        <div><label>Qty</label><input name="qty" value="{{ m.qty|qty }}" style="width:70px"></div>
+        <div><label>As its own lines</label><input type="checkbox" name="as_section" {% if m.as_section %}checked{% endif %}></div>
+        {% else %}
+        <div class="mh"><label>Item{% if m.item_code %} · {{ m.item_code }}{% endif %}</label><input name="heading" value="{{ m.heading or m.ci_name }}" style="width:100%"></div>
+        <div><label>Qty{% if pack.unit=='per_metre' %} /m{% endif %}</label><input name="qty" value="{{ m.qty|qty }}" style="width:70px"></div>
+        <div><label>Stock len</label><input name="stock_length" value="{{ m.stock_length|qty if m.stock_length is not none else '' }}" style="width:70px" placeholder="—"></div>
+        <div><label>Margin %</label><input name="margin_pct" value="{{ m.margin_pct|qty if m.margin_pct is not none else '' }}" style="width:70px" placeholder="def"></div>
+        <div><label>Swap group</label><input name="swap_group" value="{{ m.swap_group or '' }}" style="width:100px" placeholder="—"></div>
+        <div class="live">{% if m.live_cost is defined %}cost £{{ '%.2f'|format(m.live_cost) }} · <b>£{{ '%.2f'|format(m.live_price) }}</b>{% endif %}</div>
+        {% endif %}
+      </form>
+      <div style="display:flex;gap:4px;align-self:center">
+        <form method="post" action="/sm8/addon/org/packs/member/move" style="margin:0">{{ ctx() }}<input type="hidden" name="member_id" value="{{ m.id }}"><input type="hidden" name="direction" value="up"><button class="iconbtn" {% if loop.first %}disabled{% endif %}>↑</button></form>
+        <form method="post" action="/sm8/addon/org/packs/member/move" style="margin:0">{{ ctx() }}<input type="hidden" name="member_id" value="{{ m.id }}"><input type="hidden" name="direction" value="down"><button class="iconbtn" {% if loop.last %}disabled{% endif %}>↓</button></form>
+        <form method="post" action="/sm8/addon/org/packs/member/delete" style="margin:0">{{ ctx() }}<input type="hidden" name="member_id" value="{{ m.id }}"><button class="iconbtn del" title="Remove">✕</button></form>
+      </div>
+    </div>
+    {% else %}<div class="muted" style="padding:8px 0">No items yet — add the first one below.</div>{% endfor %}
+
+    <div style="margin-top:14px;border-top:1px dashed var(--line);padding-top:12px">
+      <form method="post" action="/sm8/addon/org/packs/member/add" class="row" id="addMat">
+        {{ ctx() }}<input type="hidden" name="pack_id" value="{{ pack.id }}">
+        <input type="hidden" name="catalog_id" id="catId">
+        <div style="flex:1;min-width:220px"><label>Add a material (search the catalogue)</label>
+          <input id="catSearch" autocomplete="off" placeholder="Type a part name or code…" style="width:100%"></div>
+        <input type="hidden" name="heading" id="catHeading">
+        <div><label>Qty{% if pack.unit=='per_metre' %} /m{% endif %}</label><input name="qty" value="1" style="width:70px"></div>
+        <div><label>Stock len</label><input name="stock_length" style="width:70px" placeholder="—"></div>
+        <div><label>Swap group</label><input name="swap_group" style="width:110px" placeholder="—"></div>
+        <button class="btn add" type="submit" id="addMatBtn" disabled>Add item</button>
+      </form>
+      <div class="hint">Stock length rounds the ordered quantity UP to whole units (e.g. 3 = copper pipe in 3 m lengths).
+        Swap group lets the engineer swap this item for an alternative on the quote (e.g. <code>ashp</code>, <code>copper-pipe</code>).</div>
+
+      {% if other_packs %}
+      <form method="post" action="/sm8/addon/org/packs/member/add" class="row" style="margin-top:12px">
+        {{ ctx() }}<input type="hidden" name="pack_id" value="{{ pack.id }}">
+        <div style="flex:1;min-width:220px"><label>…or nest another pack inside this one</label>
+          <select name="child_pack_id" style="width:100%">
+            {% for op in other_packs %}<option value="{{ op.id }}">{{ op.name }} ({{ op.section }})</option>{% endfor %}
+          </select></div>
+        <div><label>Qty</label><input name="qty" value="1" style="width:70px"></div>
+        <button class="btn ghost" type="submit">Nest pack</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Live preview{% if pack.unit=='per_metre' %} — {{ (pack.min_qty or 1)|qty }}m{% endif %}</h2>
+    <div class="prev">
+      {% for l in preview %}
+      <div class="pl">
+        <div><div class="pn">{{ l.heading }}</div>
+          {% if l.components %}<div class="pc">{% for c in l.components %}{{ c.qty|qty }}× {{ c.heading }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+          <div class="pc">{{ l.section }} · VAT {{ l.vat_rate }}%</div></div>
+        <div class="pp">£{{ l.unit_price|money }}</div>
+      </div>
+      {% else %}<div class="muted" style="padding:8px 0">Add items to see the priced preview.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+// section/unit/pricing toggles
+(function(){
+  var u=document.getElementById('unitSel'),mw=document.getElementById('minWrap');
+  if(u)u.addEventListener('change',function(){mw.style.display=u.value==='per_metre'?'':'none';});
+  var pm=document.getElementById('pmSel'),fw=document.getElementById('flatWrap');
+  if(pm)pm.addEventListener('change',function(){fw.style.display=pm.value==='flat_rate'?'':'none';});
+})();
+
+// autosave (X-Proposals-Ajax) — refresh the live pack price
+var ind=document.getElementById('savedInd');
+function setSaved(s){if(!ind)return;ind.className='saved '+(s||'');ind.textContent=s==='busy'?'saving…':s==='err'?'save failed':'saved';}
+function save(form){
+  setSaved('busy');
+  var fd=new FormData(form);
+  fetch(form.action,{method:'POST',headers:{'X-Proposals-Ajax':'1'},body:new URLSearchParams(fd)})
+    .then(function(r){return r.json();}).then(function(j){
+      if(j&&j.ok){var t=document.getElementById('ptot'),c=document.getElementById('pcost');
+        if(t&&j.sell)t.textContent=j.sell; if(c&&j.cost)c.textContent=j.cost; setSaved('ok');}
+      else setSaved('err');
+    }).catch(function(){setSaved('err');});
+}
+var timer=null;
+document.querySelectorAll('form.asave').forEach(function(f){
+  f.addEventListener('submit',function(e){e.preventDefault();save(f);});
+  f.addEventListener('change',function(){clearTimeout(timer);timer=setTimeout(function(){save(f);},400);});
+});
+
+// catalogue type-ahead for "add a material"
+(function(){
+  var inp=document.getElementById('catSearch'),idEl=document.getElementById('catId'),
+      headEl=document.getElementById('catHeading'),btn=document.getElementById('addMatBtn'),
+      S='{{ carry.s }}',menu=null,t=null;
+  if(!inp)return;
+  function close(){if(menu){menu.remove();menu=null;}}
+  inp.addEventListener('input',function(){
+    idEl.value='';btn.disabled=true;
+    clearTimeout(t);var q=inp.value.trim();if(q.length<2){close();return;}
+    t=setTimeout(function(){
+      fetch('/sm8/addon/catalog/search.json?q='+encodeURIComponent(q)+'&s='+encodeURIComponent(S))
+        .then(function(r){return r.json();}).then(function(items){
+          close();if(!items.length)return;
+          menu=document.createElement('div');menu.className='menu';
+          items.forEach(function(it){
+            var a=document.createElement('div');a.className='mi';
+            a.textContent=(it.code?it.code+' · ':'')+it.name+' — £'+it.price.toFixed(2);
+            a.onmousedown=function(e){e.preventDefault();
+              idEl.value=it.id;headEl.value=it.name;inp.value=(it.code?it.code+' · ':'')+it.name;
+              btn.disabled=false;close();};
+            menu.appendChild(a);
+          });
+          var wrap=inp.parentElement;wrap.style.position='relative';
+          menu.style.position='absolute';menu.style.top=(inp.offsetTop+inp.offsetHeight+2)+'px';menu.style.left=inp.offsetLeft+'px';
+          wrap.appendChild(menu);
+        });
+    },250);
+  });
+  inp.addEventListener('blur',function(){setTimeout(close,150);});
+})();
+
+// armed delete
+document.addEventListener('click',function(e){
+  const b=e.target.closest('button.iconbtn.del');
+  if(!b){document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{o.classList.remove('armed');o.title='Remove';});return;}
+  if(!b.classList.contains('armed')){
+    e.preventDefault();e.stopPropagation();
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{o.classList.remove('armed');o.title='Remove';});
+    b.classList.add('armed');b.title='Click again to remove';
+    clearTimeout(b._disarm);b._disarm=setTimeout(()=>{b.classList.remove('armed');b.title='Remove';},10000);
+  }else{clearTimeout(b._disarm);}
+},true);
+</script>
+</body></html>

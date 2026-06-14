@@ -1,0 +1,19 @@
+{
+  "name": "Proposals",
+  "version": "1.0",
+  "iconURL": "https://proposals.example.com/static/sm8_icon.png",
+  "supportURL": "https://example.com",
+  "supportEmail": "support@example.com",
+  "oauth": {
+    "scope": "read_jobs read_customers"
+  },
+  "actions": [
+    {
+      "name": "Proposal",
+      "type": "online",
+      "entity": "job",
+      "iconURL": "https://proposals.example.com/static/sm8_icon.png",
+      "event": "open_proposal_builder"
+    }
+  ]
+}
