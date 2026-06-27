@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ stage.name }} — Proposal{% endblock %}
+{% block title %}{{ stage.name }} — SHS Proposal{% endblock %}
 {% block content %}
 <div class="card">
   {% if state == 'paid' %}
@@ -11,8 +11,8 @@
     <div class="actions" style="text-align:center;padding:26px 36px 30px">
       <p style="color:var(--muted);font-size:14px">A receipt has been emailed to you. This
       payment is recorded against your job; the final invoice will net off everything paid.</p>
-      <a class="btn pdf" href="/p/{{ token }}/pdf" target="_blank">⤓ Download your accepted quote (PDF)</a>
-      <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay 💳 View your payments &amp; receiptsamp; download</a>
+      <a class="btn pdf" href="/p/{{ token }}/quotedoc" target="_blank" rel="noopener">⤓ Download your accepted quote (PDF)</a>
+      <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay &amp; download</a>
     </div>
 
   {% elif state == 'processing' %}
@@ -44,12 +44,12 @@
     </div>
     <div class="actions" style="padding:26px 36px 6px">
       {% if error %}<div class="err" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+      {% if test_mode %}<div class="testbanner">🧪 TEST MODE — no real money will be taken.</div>{% endif %}
       <div class="acceptbox" style="text-align:center">
         <div class="restate">{{ stage.name }} due <b>£{{ '%.2f'|format(amount) }}</b></div>
         <p style="color:var(--muted);font-size:13.5px;margin:0 0 16px">
           Pay by card below. Everything paid is recorded against your job and netted off
-          on your final invoice.{% if test_mode %}
-          <br><b style="color:#b42318">TEST MODE — no real money will be taken.</b>{% endif %}
+          on your final invoice.
         </p>
         <form method="post" action="/p/{{ token }}/pay/{{ stage.id }}/checkout">
           <button class="btn accept" type="submit">Pay £{{ '%.2f'|format(amount) }} by card →</button>
@@ -61,7 +61,7 @@
     <div class="terms">
       <h4>Prefer bank transfer?</h4>
       <p>You can instead pay to {{ company.legal_name or company.name }} ·
-         Sort Code 30-94-55 · Account Number 31351762, quoting Quote #{{ p.number }}
+         Sort Code {{ company.sort_code }} · Account Number {{ company.account_number }}, quoting Quote #{{ p.number }}
          ({{ stage.name }}). Call us on {{ company.phone }} if you'd like a hand.</p>
     </div>
   {% endif %}

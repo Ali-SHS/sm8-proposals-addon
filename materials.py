@@ -9,12 +9,41 @@ import io
 from collections import OrderedDict
 from decimal import Decimal
 
-# Sections whose plain (non-bundle) line items are real materials to order.
-MATERIAL_SECTIONS = {'Appliances', 'Parts', 'Materials'}
+# Sections / categories whose plain (non-bundle) line items are real materials
+# to order. Both the section heading AND the per-line Category are consulted.
+MATERIAL_SECTIONS = {'Appliances', 'Parts', 'Materials', 'Equipment'}
+MATERIAL_CATEGORIES = {'Materials', 'Appliances', 'Parts', 'Equipment', 'Sales'}
 
 
 def _d(v):
     return Decimal(str(v or 0))
+
+
+def _is_labour(it):
+    """True for labour / admin lines we never put on a supplier order."""
+    if (it.get('category') or '') == 'Labour':
+        return True
+    code = (it.get('item_code') or '').upper()
+    return code.startswith('LABOUR') or code.startswith('LAB-')
+
+
+def _is_material(it):
+    """Should this plain (non-bundle) priced line appear on the merchant list?
+    Driven first by the line's Category, then its section, then a sensible
+    fallback so an uncategorised quote still produces a usable list."""
+    if (it.get('category') or '') in MATERIAL_CATEGORIES:
+        return True
+    if (it.get('section') or '') in MATERIAL_SECTIONS:
+        return True
+    if it.get('sm8_material_uuid'):
+        return True
+    # Fallback: an uncategorised priced line that clearly isn't labour and has
+    # an identity (a code or a name) is treated as a material, so the RFQ isn't
+    # empty just because nobody set the Category dropdown.
+    if not (it.get('category') or '') and not _is_labour(it):
+        return bool((it.get('item_code') or '').strip()
+                    or (it.get('heading') or '').strip())
+    return False
 
 
 def build(items, selected_ids=None):
@@ -33,6 +62,8 @@ def build(items, selected_ids=None):
     for it in items:
         if it.get('item_type') != 'price':
             continue
+        if _is_labour(it):
+            continue
         if it.get('is_optional'):
             inc = (it['id'] in selected_ids) if selected_ids is not None \
                 else it.get('default_selected', True)
@@ -42,8 +73,10 @@ def build(items, selected_ids=None):
         if comps:  # a bundle -> order the actual parts inside it
             for c in comps:
                 add(c.get('part_number'), c['heading'], _d(c['qty']))
-        elif (it.get('section') or '') in MATERIAL_SECTIONS or it.get('sm8_material_uuid'):
-            add(it.get('part_number'), it['heading'], _d(it.get('qty', 1)))
+        elif _is_material(it):
+            add(it.get('item_code') or it.get('part_number'),
+                it.get('heading') or it.get('description') or '',
+                _d(it.get('qty', 1)))
     return list(rows.values())
 
 

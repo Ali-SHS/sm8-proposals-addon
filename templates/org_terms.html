@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Standard terms — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ h1{font-size:17px;margin:0}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .btn.del{background:#fff;border:1px solid #e3b3ad;color:var(--red)}
+ .wrap{max-width:780px;margin:0 auto;padding:18px}
+ .note{background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+ .saved{background:#e8f5ee;border:1px solid #bfe3cd;color:#155e35;border-radius:10px;padding:11px 14px;font-weight:700;margin-bottom:14px}
+ .blk{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+ .blk input.h{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14.5px;font-weight:700;font-family:inherit;color:var(--ink);margin-bottom:8px}
+ .blk textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13.5px;line-height:1.55;font-family:inherit;color:var(--ink);min-height:78px;resize:vertical}
+ .rowtop{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+ .rowtop .lab{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);flex:1}
+ .rm{background:#fff;border:1px solid #cfd6df;border-radius:6px;color:#8a5050;font-size:12px;font-weight:700;padding:5px 9px;cursor:pointer}
+ .rm:hover{border-color:#e7a5a5;color:var(--red)}
+ .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+ .addrow{background:#fff;border:1px dashed #c2ccd6;color:var(--accent);border-radius:9px;padding:10px;width:100%;font-weight:700;font-size:13.5px;cursor:pointer}
+ .files{margin-top:10px;border-top:1px dashed var(--line);padding-top:9px}
+ .files .flab{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:6px}
+ .frow{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin-bottom:6px}
+ .frow a{text-decoration:none;color:#0e5a8a;font-weight:600;font-size:13px}
+ .uprow{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+ .uprow input[type=file]{font-size:12.5px}
+ .hint{color:var(--muted);font-size:12px;margin:2px 0 0}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px">
+    <a class="btn ghost" href="/sm8/addon?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to proposals</a>
+    <a class="btn ghost" href="/sm8/addon/org/settings?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Settings</a>
+    <h1>Settings — Standard terms</h1>
+  </div>
+</header>
+
+<div class="wrap">
+  {% if saved %}<div class="saved">✓ Saved — new quotes will use these terms.</div>{% endif %}
+  <div class="note">These standard clauses are added to the bottom of <b>every new quote</b> as text blocks, and shown on the
+    PDF and online quote. You can still edit or remove them on an individual quote in the builder. Editing here only
+    changes <b>future</b> quotes. Files attached to a clause are copied onto the quote (images show inline, other files —
+    such as a PDF of your T&amp;Cs — as a link). <b>New clauses:</b> click <b>Save terms</b> first, then the
+    <b>Add a file</b> box appears on that clause.</div>
+
+  {# The Save form holds only the heading/body fields. We DON'T wrap the clause
+     cards in it, because each card also needs its own upload/delete <form> and
+     HTML forms can't nest. Instead each heading/body field is tied to this form
+     by its id via the `form="termsform"` attribute, so they still submit
+     together. #}
+  <form method="post" action="/sm8/addon/org/terms" id="termsform">{{ ctx() }}</form>
+
+  <div id="blocks">
+    {% for b in blocks %}
+    <div class="blk">
+      <div class="rowtop"><span class="lab">Heading</span><button type="button" class="rm" onclick="this.closest('.blk').remove()">Remove</button></div>
+      <input type="hidden" form="termsform" name="block_id" value="{{ b.id }}">
+      <input class="h" form="termsform" name="heading" value="{{ b.heading }}" placeholder="e.g. Warranty">
+      <textarea form="termsform" name="body" placeholder="The wording shown to the customer…">{{ b.body }}</textarea>
+      <div class="files">
+        <div class="flab">Attachments (files / pictures — PDF, images, etc.)</div>
+        {% for f in files_by_block.get(b.id, []) %}
+        <div class="frow">
+          <a href="/sm8/addon/org/terms/file/{{ f.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}" target="_blank">📎 {{ f.filename }}</a>
+          <form method="post" action="/sm8/addon/org/terms/file/delete" style="margin:0" onsubmit="return confirm('Remove this file?')">
+            {{ ctx() }}<input type="hidden" name="template_id" value="{{ template_id }}"><input type="hidden" name="fid" value="{{ f.id }}">
+            <button class="btn del" type="submit" style="padding:4px 10px">Remove</button>
+          </form>
+        </div>
+        {% else %}
+        <p class="hint">No files attached yet.</p>
+        {% endfor %}
+        <form method="post" action="/sm8/addon/org/terms/file/add" enctype="multipart/form-data" class="uprow">
+          {{ ctx() }}<input type="hidden" name="template_id" value="{{ template_id }}"><input type="hidden" name="block_id" value="{{ b.id }}">
+          <input type="file" name="file" required>
+          <button class="btn add" type="submit" style="padding:6px 12px">Add a file</button>
+        </form>
+        <p class="hint">Tip: save any changes to the wording above before adding files, so nothing is lost.</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <button type="button" class="addrow" onclick="addBlock()">＋ Add a clause</button>
+  <div class="actions" style="margin-top:14px">
+    <button class="btn add" type="submit" form="termsform">Save terms</button>
+    <button class="btn ghost" type="submit" form="termsform" formaction="/sm8/addon/org/terms/reset" title="Restore the built-in default clauses">Reset to default</button>
+  </div>
+</div>
+
+<template id="tpl">
+  <div class="blk">
+    <div class="rowtop"><span class="lab">Heading</span><button type="button" class="rm" onclick="this.closest('.blk').remove()">Remove</button></div>
+    <input type="hidden" form="termsform" name="block_id" value="">
+    <input class="h" form="termsform" name="heading" value="" placeholder="e.g. Warranty">
+    <textarea form="termsform" name="body" placeholder="The wording shown to the customer…"></textarea>
+    <p class="hint">Click <b>Save terms</b> to enable file attachments on this new clause.</p>
+  </div>
+</template>
+<script>
+ function rndId(){return (Date.now().toString(16)+Math.random().toString(16).slice(2,10)).slice(0,16);}
+ function addBlock(){
+   var t=document.getElementById('tpl');
+   var node=t.content.cloneNode(true);
+   node.querySelector('input[name=block_id]').value=rndId();  // stable id so it round-trips
+   document.getElementById('blocks').appendChild(node);
+ }
+</script>
+</body></html>

@@ -1,31 +1,258 @@
 {% extends "base.html" %}
-{% block title %}{{ p.title }} — Proposal{% endblock %}
+{% block title %}{{ p.title }} — SHS Proposal{% endblock %}
 {% block content %}
+{# iOS Safari: stop auto-linking address/phone/email in the contact block (no head override available without editing base.html) #}
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 {% set pd = p.price_display or 'line' %}
-<div class="card">
+{% set cols = 4 if pd == 'line' else 1 %}
+
+<style>
+/* ===== SM8 look adapted for screen (mirrors templates/pdf_sm8.html) ===== */
+.sm8{--g:#73bd17;--ink:#2b2b2b;--ink2:#1f2937;--mut:#6b7280;--ln:#e3e7eb;--ln2:#edf0f2;
+  background:#fff;color:var(--ink);font-size:15px;line-height:1.5}
+.sm8 .g{color:var(--g)}
+
+/* header: logo left, contact right */
+.sm8-head{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;
+  padding:30px 36px 8px;flex-wrap:wrap}
+.sm8-head .logo img{height:64px;display:block}
+.sm8-head .contact{text-align:right;font-size:11.5px;line-height:1.65;color:var(--mut);
+  max-width:260px;font-style:normal}
+.sm8-head .contact a,.sm8-head .contact a:link,.sm8-head .contact a:visited{color:inherit;text-decoration:none}
+.sm8-head .contact .cline{display:block}
+.sm8-head .contact .ck{color:#9aa1aa}
+
+/* ribbon */
+.sm8-ribbonrow{text-align:right;padding:2px 36px 0;overflow:hidden}
+.sm8-ribbon{display:inline-block;background:var(--g);color:#fff;font-size:30px;font-weight:700;
+  letter-spacing:1px;padding:9px 26px;transform:skewX(-12deg)}
+.sm8-ribbon span{display:inline-block;transform:skewX(12deg)}
+
+/* 3-column details band */
+.sm8-details{display:flex;gap:26px;padding:22px 36px 2px;flex-wrap:wrap}
+.sm8-details .col{flex:1 1 200px;min-width:180px;font-size:13.5px;color:#3a3a3a;line-height:1.5}
+.sm8-details .dh{color:var(--ink);font-weight:700;font-size:14px;border-bottom:2px solid var(--g);
+  padding-bottom:5px;margin-bottom:9px}
+.sm8-details .val{white-space:pre-line}
+.sm8-details .row{margin:2px 0}
+.sm8-details .k{color:#8a8a8a}
+
+/* items table */
+.sm8-items-wrap{padding:2px 36px 0}
+table.sm8-items{width:100%;border-collapse:collapse;margin-top:6px}
+table.sm8-items th{color:#1a1a1a;font-size:14px;font-weight:700;text-align:left;
+  border-bottom:1.5px solid var(--ln);padding:9px 6px 7px}
+table.sm8-items th.num{text-align:right;white-space:nowrap;width:96px}
+table.sm8-items th.qty{text-align:right;width:74px}
+table.sm8-items td{border-bottom:1px solid var(--ln2);padding:12px 6px;vertical-align:top;font-size:14px}
+/* price/qty numbers read at the same size & weight as the line-item description (.id, 14px) */
+table.sm8-items td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px;font-weight:400;color:#2b2b2b}
+table.sm8-items td.qty{text-align:right;color:#555;font-variant-numeric:tabular-nums;font-size:14px;font-weight:400}
+table.sm8-items td.num .amt{font-size:14px;font-weight:400}
+table.sm8-items td.num .subline{font-size:14px;font-weight:400}
+.sm8 .ih{font-weight:700;font-size:14px;margin:0 0 3px;display:flex;align-items:flex-start;gap:11px}
+.sm8 .ih input{width:22px;height:22px;accent-color:var(--g);cursor:pointer;margin-top:1px;flex:0 0 auto}
+.sm8 .id{color:#3a3a3a;font-size:13.5px;white-space:pre-line;margin:2px 0}
+.sm8 .pack{margin:6px 0 0;padding-left:16px;color:#666;font-size:13px}
+.sm8 .pack li{margin:2px 0}
+.sm8 .optnote{color:var(--g);font-size:12.5px;margin:4px 0 0}
+.sm8 tr.sechead td{border-bottom:1px solid var(--ln2);padding-top:16px;padding-bottom:4px}
+/* section sub-heading: tidy, smaller, not a huge bold banner */
+.sm8 tr.sechead .sn{font-weight:600;font-size:12px;letter-spacing:.4px;text-transform:uppercase;color:var(--mut)}
+.sm8 tr.sechead .ss{float:right;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;color:var(--mut)}
+.sm8 tr.secdesc td{border-bottom:none;color:#555;font-size:14px;padding-top:6px;padding-bottom:2px}
+.sm8 tr.subrow td{font-weight:700}
+.sm8 tr.bundlerow .ss{float:right;font-weight:400;font-size:14px;color:#2b2b2b;font-variant-numeric:tabular-nums}
+.sm8 .itemimg,.sm8 .secimg{max-width:100%;border-radius:8px;margin:8px 0 2px;display:block}
+.sm8 .secimg{width:100%;max-height:280px;object-fit:cover}
+.sm8 .itemfiles{margin-top:6px;display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px}
+.sm8 .itemfiles a{color:#0e5a8a;text-decoration:none;padding:4px 0}
+.sm8 .itemfiles a:hover{text-decoration:underline}
+.sm8 .qin{width:64px;padding:4px 6px;border:1px solid var(--ln);border-radius:6px;font-size:14px}
+.sm8 tr.excluded td{opacity:.45}
+.sm8 tr.excluded .ih>span{text-decoration:line-through}
+
+/* totals block (right-aligned) */
+.sm8-totwrap{display:flex;justify-content:flex-end;padding:14px 36px 0}
+table.sm8-totals{width:54%;min-width:300px;border-collapse:collapse}
+table.sm8-totals td{padding:6px 8px;font-size:14px}
+table.sm8-totals td.lab{text-align:right;color:#555}
+table.sm8-totals td.amt{text-align:right;white-space:nowrap;width:120px;font-variant-numeric:tabular-nums}
+table.sm8-totals tr.bal td{font-weight:700;font-size:17px;color:var(--ink2);
+  border-top:2px solid var(--g);padding-top:10px}
+table.sm8-totals tr.monthly td{font-weight:700;color:var(--ink2);border-top:1px solid var(--ln)}
+
+/* section headings (green underline) used by terms / blocks */
+.sm8 h4.bh{font-size:15px;font-weight:700;margin:0 0 6px;color:var(--ink2)}
+.sm8-block{padding:6px 36px}
+.sm8-proceed{padding:18px 36px 0}
+.sm8-proceed p{margin:0 0 8px;color:#3a3a3a}
+.sm8-acc{margin:14px 0 0;background:#eaf6ee;border:1px solid #bfe3cd;border-radius:8px;padding:11px 13px;font-size:13.5px}
+
+/* accreditation row */
+.sm8-accred{margin:22px 36px 4px;border-top:1px solid var(--ln);padding-top:18px;text-align:center}
+.sm8-accred img{height:32px;margin:6px 12px;vertical-align:middle}
+
+/* terms */
+.sm8-terms{padding:6px 36px 24px}
+.sm8-terms h4{font-size:14.5px;font-weight:700;margin:18px 0 6px;color:var(--ink2);
+  border-bottom:1px solid var(--ln);padding-bottom:4px}
+
+.sm8-terms p{font-size:13px;color:#3a3a3a;margin:0 0 8px;white-space:pre-line}
+
+/* collapsible Terms & Conditions (closed by default) */
+.sm8-terms-acc{margin:18px 36px 4px;border:1px solid var(--ln);border-radius:10px;background:#fafbfc;overflow:hidden}
+.sm8-terms-acc>summary{list-style:none;cursor:pointer;padding:15px 18px;font-weight:700;font-size:14.5px;
+  color:var(--ink2);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sm8-terms-acc>summary::-webkit-details-marker{display:none}
+.sm8-terms-acc>summary::after{content:"+";font-weight:700;font-size:20px;color:var(--g);line-height:1}
+.sm8-terms-acc[open]>summary::after{content:"\2212"}
+.sm8-terms-acc>summary:hover{background:#f2f5f7}
+.sm8-terms-acc .tbody{padding:2px 18px 18px;border-top:1px solid var(--ln2)}
+.sm8-terms-acc .tblk{margin-top:14px}
+.sm8-terms-acc .tblk:first-child{margin-top:10px}
+.sm8-terms-acc h5{font-size:13.5px;font-weight:700;margin:0 0 5px;color:var(--ink2);
+  border-bottom:1px solid var(--ln);padding-bottom:4px}
+.sm8-terms-acc p{font-size:12.5px;color:#3a3a3a;margin:0 0 6px;white-space:pre-line}
+.sm8-terms-acc .itemimg{max-width:100%;border-radius:8px;margin:8px 0 2px;display:block}
+.sm8-terms-acc .itemfiles{margin-top:6px;display:flex;gap:16px;flex-wrap:wrap;font-size:13px}
+.sm8-terms-acc .itemfiles a{color:#0e5a8a;text-decoration:none;padding:4px 0}
+.sm8-terms-acc .itemfiles a:hover{text-decoration:underline}
+
+/* payment schedule (SM8 row style) */
+.sm8-sched{margin:6px 0 10px;border-top:1px solid var(--ln2)}
+.sm8-sched .srow{display:flex;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--ln2);padding:12px 2px}
+.sm8-sched .sbadge{flex:0 0 auto;background:#f2f5f7;color:#8a8a8a;font-size:11px;font-weight:600;border-radius:4px;padding:3px 7px;margin-right:12px}
+.sm8-sched .sname{flex:1;font-weight:700;font-size:14px;min-width:120px}
+.sm8-sched .sbasis{font-weight:400;font-size:12px;color:var(--mut);white-space:nowrap}
+.sm8-sched .samt{flex:0 0 auto;font-weight:700;font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sm8-sched .sdesc{flex-basis:100%;color:#666;font-size:12.5px;line-height:1.45;margin:6px 0 0 34px;padding-left:11px;border-left:2px solid #d7dbe0}
+.sm8-sched .srow.grant .samt{color:#888}
+.sm8-sched .srow.stot{background:#f2f5f7;border-bottom:none;border-radius:6px;margin-top:6px;padding:12px 13px}
+.sm8-sched .granttag{display:inline-block;background:#eef2f7;color:#6b7280;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:middle}
+.sm8-schednote{font-size:12px;color:var(--mut);margin:4px 0 6px;white-space:normal}
+
+/* accept / decline UI (kept rich for screen) */
+.sm8-actions{padding:20px 36px 4px}
+.sm8 .acceptbox{background:#fafbfc;border:1px solid var(--ln);border-radius:12px;padding:18px}
+.sm8 .restate{font-size:16px;margin-bottom:14px}
+.sm8 .restate b{font-size:19px}
+.sm8 .acount{color:var(--mut);font-size:13px}
+.sm8 .arow2{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sm8 .fldc{flex:1 1 220px;display:flex;flex-direction:column}
+.sm8 .fldc label{font-size:12px;color:var(--mut);margin-bottom:4px}
+.sm8 .fldc input{padding:10px 12px;border:1px solid var(--ln);border-radius:8px;font-size:14px;font-family:inherit}
+.sm8 .sig{width:100%;padding:12px 14px;border:1px solid var(--ln);border-radius:8px;font-size:15px;margin-bottom:12px;font-family:inherit}
+.sm8 .consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:#374151;margin:0 0 16px;cursor:pointer}
+.sm8 .consent input{width:19px;height:19px;accent-color:var(--g);margin-top:1px;flex:0 0 auto;cursor:pointer}
+.sm8 .accept-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.sm8 .btn{border:0;border-radius:9px;padding:13px 26px;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+.sm8 .btn.accept{background:var(--g);color:#fff}
+.sm8 .btn.accept[disabled]{background:#a8b3c0;cursor:not-allowed}
+.sm8 .btn.pdf{background:#fff;color:var(--ink2);border:1px solid var(--ln)}
+.sm8 .btn.decline{background:#fff;color:#b42318;border:1px solid #e7a5a5}
+.sm8 .declinelink{display:inline-block;margin-top:14px;padding:12px 0;color:var(--mut);font-size:13px;text-decoration:underline}
+.sm8 .declinednote{background:#fde8e8;border:1px solid #f3c0c0;color:#b42318;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:12px}
+.sm8 .err{color:#b42318;font-size:14px;margin:10px 0 0}
+.sm8 .prevnote{color:var(--mut);font-size:12.5px;margin:10px 2px 0}
+.sm8 .declinebox{margin:14px 36px 0;background:#fff;border:1px solid #f1c9c9;border-radius:12px;padding:16px 18px}
+.sm8 .declinebox label{font-size:13px;color:#374151;display:block;margin-bottom:6px}
+.sm8 .declinebox textarea{width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:8px;font-size:14px;font-family:inherit}
+.sm8 .banner{background:#eaf6ee;color:#2f7d3e;font-weight:700;text-align:center;padding:13px;font-size:14px;border-bottom:1px solid #bfe3cd}
+.sm8 .foot{padding:20px 36px;border-top:1px solid var(--ln);color:var(--mut);font-size:12.5px;text-align:center}
+
+@media(max-width:560px){
+  .sm8-head,.sm8-details,.sm8-items-wrap,.sm8-totwrap,.sm8-block,.sm8-proceed,
+  .sm8-terms,.sm8-actions,.sm8-accred,.sm8-ribbonrow,.sm8 .declinebox,.sm8 .foot
+    {padding-left:20px;padding-right:20px;margin-left:0;margin-right:0}
+  .sm8-terms-acc{margin-left:20px;margin-right:20px}
+  .sm8-accred{margin-left:20px;margin-right:20px}
+  .sm8 .declinebox{margin-left:20px;margin-right:20px}
+  .sm8-head .contact{text-align:left}
+  table.sm8-totals{width:100%}
+}
+</style>
+
+<div class="card sm8">
   {% if accepted %}<div class="banner">✓ Accepted — thank you. A copy has been emailed to you.</div>{% endif %}
-  <div class="head">
-    <div class="for">For <b>{{ p.customer_name }}</b>{% if p.customer_email %} · {{ p.customer_email }}{% endif %}</div>
-    {% if p.customer_address or p.site_address %}<div class="addrs">
-      {% if p.customer_address %}<div class="addr"><span class="albl">Customer</span>{{ p.customer_address }}</div>{% endif %}
-      {% if p.site_address %}<div class="addr"><span class="albl">Site address</span>{{ p.site_address }}</div>{% endif %}
-    </div>{% endif %}
-    <h1>{{ p.title }}</h1>
-    <div class="sub">Quote #{{ p.number }}{% if p.valid_until %} · valid until {{ p.valid_until|ukdate }}{% endif %}</div>
+
+  <div class="sm8-head">
+    <div class="logo"><img src="/static/logo.png" alt="{{ company.name }}"></div>
+    <div class="contact">
+      <span class="cline">{{ company.address_lines[0] }}</span>
+      <span class="cline">{{ company.address_lines[1:]|join(', ') }}</span>
+      <span class="cline"><span class="ck">Tel:</span> {{ company.phone }}</span>
+      <span class="cline"><span class="ck">Email:</span> {{ company.from_email }}</span>
+      <span class="cline"><span class="ck">Web:</span> {{ company.web }}</span>
+      <span class="cline"><span class="ck">VAT:</span> {{ company.vat_number }}</span>
+      <span class="cline"><span class="ck">Company reg:</span> {{ company.company_number }}</span>
+    </div>
+  </div>
+
+  <div class="sm8-ribbonrow"><span class="sm8-ribbon"><span>{% if accepted %}ACCEPTED{% else %}QUOTE{% endif %}</span></span></div>
+
+  <div class="sm8-details">
+    <div class="col">
+      <div class="dh">Customer Details</div>
+      <div class="val">{% if p.is_template %}<span style="color:#9aa1aa">Fills from the job</span>{% else %}{{ p.customer_name }}{% endif %}</div>
+      {% if p.customer_address %}<div class="val" style="margin-top:3px">{{ p.customer_address }}</div>{% endif %}
+    </div>
+    <div class="col">
+      <div class="dh">Job Address</div>
+      {% set _ja = p.site_address or p.customer_address %}{% if _ja %}<div class="val" style="margin-top:3px">{{ _ja }}</div>{% endif %}
+    </div>
+    <div class="col">
+      <div class="dh">{{ p.title or 'Quote Details' }}</div>
+      <div class="row"><span class="k">Quote number:</span> {{ p.quote_ref or p.number }}</div>
+      {% if p.valid_until %}<div class="row"><span class="k">Valid until:</span> {{ p.valid_until|ukdate }}</div>{% endif %}
+    </div>
   </div>
 
   <form method="post" action="/p/{{ token }}/accept" id="propForm">
-    <div class="items" id="items">
+    <div class="sm8-items-wrap">
+      <table class="sm8-items" id="items">
+        {% if pd == 'line' %}<thead><tr>
+          <th></th>
+          <th class="qty">Quantity</th><th class="num">Unit price</th><th class="num">Total Price</th>
+        </tr></thead>{% endif %}
+        <tbody>
       {% for sec in sections %}{% set sidx = loop.index %}
-        {% if sec.kind == 'text' %}
-          <div class="item">
-            {% if sec.heading %}<h3>{{ sec.heading }}</h3>{% endif %}
-            {% if sec.description %}<p>{{ sec.description }}</p>{% endif %}
-          </div>
+        {% if sec.kind == 'text' and not sec.is_terms %}
+          {# terms (is_terms) text sections are moved to the collapsible Terms accordion at the foot #}
+          <tr><td colspan="{{ cols }}">
+            {% if sec.heading %}<div class="ih"><span>{{ sec.heading }}</span></div>{% endif %}
+            {% if sec.description %}<div class="id">{{ sec.description }}</div>{% endif %}
+            {# terms / text-section attachments: images inline, files as links #}
+            {% for f in sec.files or [] %}{% if f.is_image %}<img class="itemimg" src="/p/{{ token }}/section-file/{{ f.id }}/{{ f.filename }}" alt="{{ f.filename }}" loading="lazy">{% endif %}{% endfor %}
+            {% set sdocs = (sec.files or [])|rejectattr('is_image')|list %}
+            {% if sdocs %}<div class="itemfiles">{% for f in sdocs %}<a href="/p/{{ token }}/section-file/{{ f.id }}/{{ f.filename }}" target="_blank">📎 {{ f.filename }}</a>{% endfor %}</div>{% endif %}
+          </td></tr>
         {% elif sec.has_visible %}
-          {% if sec.image_path %}<img class="secimg" src="/p/{{ token }}/section-image/{{ sec.id }}" alt="" loading="lazy">{% endif %}
-          {% if sec.heading %}<div class="sechead"><span class="secname">{{ sec.heading }}</span>{% if pd in ['line','subtotals'] %}<span class="secsub" id="secsub{{ sidx }}">£{{ sec.subtotal|money }}</span>{% endif %}</div>{% endif %}
-          {% if sec.description %}<p class="secdesc">{{ sec.description }}</p>{% endif %}
+          {% if sec.image_path %}<tr><td colspan="{{ cols }}"><img class="secimg" src="/p/{{ token }}/section-image/{{ sec.id }}" alt="" loading="lazy"></td></tr>{% endif %}
+          {% if sec.bundle %}
+          {# Combine into one line: show the section description (or the line items if blank) + total — not the bare section heading, in NORMAL line-item formatting. #}
+          <tr class="bundlerow"><td{% if pd != 'line' %} colspan="{{ cols }}"{% endif %}>{% if pd == 'subtotals' %}<span class="ss" id="secsub{{ sidx }}">£{{ sec.subtotal|money }}</span>{% endif %}{% if sec.heading or sec.description %}{% if sec.heading %}<div class="ih"><span>{{ sec.heading }}</span></div>{% endif %}{% if sec.description %}<div class="id">{{ sec.description }}</div>{% endif %}{% else %}{% for it in sec['items'] if it.item_type == 'price' and it.customer_visible and (it.heading or it.unit_price) %}<div class="ih"><span>{{ it.heading }}</span></div>{% if it.description %}<div class="id">{{ it.description }}</div>{% endif %}{% endfor %}{% endif %}
+          {# hidden spans feed the live total / section price #}
+          {% for it in sec['items'] if it.item_type == 'price' and it.customer_visible
+                 and not it.is_optional and not it.choice_group and not it.is_subscription
+                 and (it.heading or it.unit_price) %}
+          <span class="fixedline" style="display:none"
+            data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
+            data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"></span>
+          {% endfor %}
+          </td>{% if pd == 'line' %}<td class="qty"></td><td class="num"></td><td class="num">£{{ sec.subtotal|money }}</td>{% endif %}</tr>
+          {% else %}
+          {# Only render this non-bundle pricing section if it has real customer-visible content:
+             a section description, a non-zero total, a priced line above £0, or a text block.
+             Otherwise skip it so stray "Parts £0.00" zero-sections don't appear. #}
+          {% set _has_priced = sec['items']|selectattr('item_type','equalto','price')
+                 |selectattr('customer_visible')|map(attribute='unit_price')|select|list %}
+          {% set _has_textitem = [] %}
+          {% for it in sec['items'] if it.item_type == 'text' and (it.heading or it.description) %}{% if _has_textitem.append(1) %}{% endif %}{% endfor %}
+          {% set sec_show = (sec.description and sec.description|trim) or (sec.subtotal and sec.subtotal|float != 0) or _has_priced or _has_textitem %}
+          {% if sec_show %}
+          {% if sec.heading %}<tr class="sechead"><td colspan="{{ cols }}"><span class="sn">{{ sec.heading }}</span></td></tr>{% endif %}
+          {% if sec.description %}<tr class="secdesc"><td colspan="{{ cols }}">{{ sec.description }}</td></tr>{% endif %}
           {% macro itemfiles(it) %}
             {% for f in it.files or [] %}{% if f.is_image %}<img class="itemimg" src="/p/{{ token }}/file/{{ f.id }}/{{ f.filename }}" alt="{{ f.filename }}" loading="lazy">{% endif %}{% endfor %}
             {% set docs = (it.files or [])|rejectattr('is_image')|list %}
@@ -33,86 +260,108 @@
           {% endmacro %}
           {% for it in sec['items'] %}
           {% if it.item_type == 'text' and (it.heading or it.description) %}
-          <div class="item">
-            {% if it.heading %}<h3><span>{{ it.heading }}</span></h3>{% endif %}
-            {% if it.description %}<p>{{ it.description }}</p>{% endif %}
+          <tr><td colspan="{{ cols }}">
+            {% if it.heading %}<div class="ih"><span>{{ it.heading }}</span></div>{% endif %}
+            {% if it.description %}<div class="id">{{ it.description }}</div>{% endif %}
             {{ itemfiles(it) }}
-          </div>
+          </td></tr>
           {% elif it.item_type == 'subtotal' and pd in ['line','subtotals'] %}
-          <div class="item subtotalrow">
-            <h3 style="display:flex;justify-content:space-between;gap:12px">
-              <span>{{ it.heading or 'Subtotal' }}</span>
-              <span class="subline" data-id="{{ it.id }}" style="font-variant-numeric:tabular-nums">£{{ subs.get(it.id, 0)|money }}</span>
-            </h3>
-          </div>
+          <tr class="subrow"><td>{{ it.heading or 'Subtotal' }}</td>{% if pd == 'line' %}<td class="qty"></td><td class="num"></td><td class="num"><span class="subline" data-id="{{ it.id }}">£{{ subs.get(it.id, 0)|money }}</span></td>{% endif %}</tr>
           {% elif it.item_type == 'price' and it.customer_visible and (it.heading or it.unit_price) %}
           {% set line = (it.unit_price * it.qty * (100 - it.discount) / 100) %}
-          <div class="item">
-            <h3>
-              {% if it.is_subscription %}
-              {% elif it.choice_group %}
-                <input type="radio" name="choice_{{ it.choice_group|replace(' ','_') }}" value="{{ it.id }}" class="optline" aria-label="{{ it.heading }}"
-                  data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
-                  data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"
-                  {% if it.default_selected %}checked{% endif %} {% if accepted %}disabled{% endif %}>
-              {% elif it.is_optional %}
-                <input type="checkbox" name="item" value="{{ it.id }}" class="optline" aria-label="{{ it.heading }}"
-                  data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
-                  data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"
-                  {% if it.default_selected %}checked{% endif %} {% if accepted %}disabled{% endif %}>
-              {% endif %}
-              <span>{{ it.heading }}</span>
-            </h3>
-            {% if it.description %}<p>{{ it.description }}</p>{% endif %}
-            {% if it.components %}<ul class="pack">{% for cmp in it.components %}<li>{{ cmp.heading }}{% if cmp.qty and cmp.qty != 1 %} × {{ cmp.qty|qty }}{% endif %}</li>{% endfor %}</ul>{% endif %}
-            {{ itemfiles(it) }}
-            {% if it.choice_group %}<p class="optnote">Choose one option</p>
-            {% elif it.is_optional %}<p class="optnote">Optional — tick to include</p>{% endif %}
-            {% if it.is_subscription %}
-              <div class="priceline"><span class="amt">£{{ line|money }}/month</span></div>
-            {% elif pd == 'line' %}<div class="priceline">
-              {% if it.editable_qty and not accepted %}
-                <span class="qty">qty
+          <tr>
+            <td>
+              <div class="ih">
+                {% if it.is_subscription %}
+                {% elif it.choice_group %}
+                  <input type="radio" name="choice_{{ it.choice_group|replace(' ','_') }}" value="{{ it.id }}" class="optline" aria-label="{{ it.heading }}"
+                    data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
+                    data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"
+                    {% if it.default_selected %}checked{% endif %} {% if accepted %}disabled{% endif %}>
+                {% elif it.is_optional %}
+                  <input type="checkbox" name="item" value="{{ it.id }}" class="optline" aria-label="{{ it.heading }}"
+                    data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
+                    data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"
+                    {% if it.default_selected %}checked{% endif %} {% if accepted %}disabled{% endif %}>
+                {% endif %}
+                <span>{{ it.heading }}</span>
+              </div>
+              {% if it.description %}<div class="id">{{ it.description }}</div>{% endif %}
+              {% if it.components %}<ul class="pack">{% for cmp in it.components %}<li>{{ cmp.heading }}{% if cmp.qty and cmp.qty != 1 %} × {{ cmp.qty|qty }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+              {{ itemfiles(it) }}
+              {% if it.choice_group %}<p class="optnote">Choose one option</p>
+              {% elif it.is_optional %}<p class="optnote">Optional — tick to include</p>{% endif %}
+              {% if not it.is_optional and not it.choice_group and not it.is_subscription %}<span class="fixedline" style="display:none"
+                data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
+                data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"></span>{% endif %}
+            </td>
+            {% if it.is_subscription and pd == 'line' %}
+              <td class="qty">{{ it.qty|qty }}</td>
+              <td class="num">£{{ it.unit_price|money }}</td>
+              <td class="num">£{{ line|money }}/mo</td>
+            {% elif pd == 'line' %}
+              <td class="qty">
+                {% if it.editable_qty and not accepted %}
                   <input type="number" id="qty_{{ it.id }}" name="qty_{{ it.id }}" aria-label="Quantity for {{ it.heading }}" value="{{ it.qty|qty }}"
-                    min="0.5" max="999" step="any" class="qin" data-id="{{ it.id }}"
-                    style="width:64px;padding:4px 6px;border:1px solid #e5e7eb;border-radius:6px">
-                  × £{{ it.unit_price|money }}</span>
-              {% elif it.qty and it.qty != 1 %}<span class="qty">{{ it.qty|qty }} × £{{ it.unit_price|money }}</span>{% endif %}
-              {% if it.discount %}<span class="qty">less {{ it.discount|qty }}%</span>{% endif %}
-              <span class="amt" id="amt_{{ it.id }}">£{{ line|money }}</span>
-            </div>{% endif %}
-            {% if not it.is_optional and not it.choice_group and not it.is_subscription %}<span class="fixedline" style="display:none"
-              data-unit="{{ it.unit_price|float }}" data-qty="{{ it.qty|float }}" data-disc="{{ it.discount|float }}"
-              data-vat="{{ it.vat_rate|float }}" data-sec="{{ sidx }}" data-id="{{ it.id }}"></span>{% endif %}
-          </div>
+                    min="0.5" max="999" step="any" class="qin" data-id="{{ it.id }}">
+                {% else %}{{ it.qty|qty }}{% endif %}
+              </td>
+              <td class="num">£{{ it.unit_price|money }}{% if it.discount %}<br><small class="g">less {{ it.discount|qty }}%</small>{% endif %}</td>
+              <td class="num"><span class="amt" id="amt_{{ it.id }}">£{{ line|money }}</span></td>
+            {% endif %}
+          </tr>
           {% endif %}{% endfor %}
+          {% if pd == 'subtotals' %}<tr class="subrow"><td>{{ sec.heading or 'Section' }} subtotal</td><td style="text-align:right;font-variant-numeric:tabular-nums"><span class="secsub" id="secsub{{ sidx }}">£{{ sec.subtotal|money }}</span></td></tr>{% endif %}
+          {% endif %}{# /sec_show #}
+          {% endif %}
         {% endif %}
       {% endfor %}
+        </tbody>
+      </table>
     </div>
 
-    {% if pd in ['line','subtotals','totals'] %}<div class="totals"><div class="totalbox">
-      <div class="trow"><span>Subtotal</span><span id="tSub">£{{ totals.subtotal|money }}</span></div>
-      <div class="trow discrow" id="tDiscRow" {% if not totals.discount_amount %}style="display:none"{% endif %}><span>Discount <span class="discpct">{{ '%g'|format(totals.discount_pct|float) }}</span>%</span><span>−£<span id="tDisc">{{ totals.discount_amount|money }}</span></span></div>
-      <div class="trow"><span>VAT</span><span id="tVat">£{{ totals.vat|money }}</span></div>
-      <div class="trow grand"><span>Total GBP</span><span id="tTot">£{{ totals.total|money }}</span></div>
-      {% if totals.options_total %}<div class="trow optsrow"><span>Options selected</span><span><span class="optSel">{{ totals.options_selected }}</span> of {{ totals.options_total }}</span></div>{% endif %}
-    </div></div>
-    {% if totals.monthly %}<div class="totals"><div class="totalbox monthlybox">
-      <div class="trow"><span>Monthly plan</span><span></span></div>
-      <div class="trow grand"><span>Total GBP</span><span>£{{ totals.monthly|money }} <span class="permo">per month</span></span></div>
-    </div></div>{% endif %}
+    {% if pd in ['line','subtotals','totals'] %}
+    <div class="sm8-totwrap">
+      <table class="sm8-totals">
+        <tr><td class="lab">Sub total (exc VAT)</td><td class="amt" id="tSub">£{{ totals.subtotal|money }}</td></tr>
+        <tr class="discrow" id="tDiscRow" {% if not totals.discount_amount %}style="display:none"{% endif %}><td class="lab">Discount <span class="discpct">{{ '%g'|format(totals.discount_pct|float) }}</span>%</td><td class="amt">−£<span id="tDisc">{{ totals.discount_amount|money }}</span></td></tr>
+        <tr><td class="lab">Total VAT</td><td class="amt" id="tVat">£{{ totals.vat|money }}</td></tr>
+        <tr class="bal"><td class="lab">Total inc VAT</td><td class="amt" id="tTot">£{{ totals.total|money }}</td></tr>
+        {% if totals.options_total %}<tr><td class="lab">Options selected</td><td class="amt"><span class="optSel">{{ totals.options_selected }}</span> of {{ totals.options_total }}</td></tr>{% endif %}
+        <tr><td class="lab">Total paid</td><td class="amt">£0.00</td></tr>
+        <tr class="bal"><td class="lab">Balance due</td><td class="amt" id="tBal">£{{ totals.total|money }}</td></tr>
+        {% if totals.monthly %}<tr class="monthly"><td class="lab">Monthly plan</td><td class="amt">£{{ totals.monthly|money }}/mo</td></tr>{% endif %}
+      </table>
+    </div>
     {% endif %}
 
+  <div class="sm8-terms">
+    {% if pd != 'hidden' %}<h4>Payment schedule</h4>
+    <div class="sm8-sched">
+      {% for s in schedule.rows %}
+      <div class="srow{% if s.is_grant %} grant{% endif %}">
+        <span class="sbadge">{{ loop.index }}/{{ schedule.rows|length }}</span>
+        <span class="sname">{{ s.name }}{% if s.is_grant %} <span class="granttag">not payable</span>{% endif %}{% if s.basis %} <span class="sbasis">· {{ s.basis }}</span>{% endif %}</span>
+        <span class="samt" data-ct="{{ s.calc_type }}" data-val="{{ s.value|float }}" data-grant="{{ 1 if s.is_grant else 0 }}">£{{ s.amount|money }}</span>
+        {% if s.description %}<div class="sdesc">{{ s.description }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="srow stot">
+        <span class="sname">Total</span>
+        <span class="samt" id="schedTot">£{{ schedule.total|money }}</span>
+      </div>
+    </div>
+    <p class="sm8-schednote">Payments to: {{ company.legal_name or company.name }} · Sort Code {{ company.sort_code }} · Account Number {{ company.account_number }}. A deposit becomes payable on acceptance for quotes over £1,000; smaller jobs are settled on completion.</p>{% endif %}
+  </div>
+
     {% if not accepted %}
-    <div class="actions" id="accept">
+    <div class="sm8-actions" id="accept">
       {% if declined_ev %}<div class="declinednote">You declined this quote{% if declined_ev.at %} on {{ declined_ev.at.strftime('%d %B %Y') }}{% endif %}.
         Changed your mind? You can still accept below — or call us on {{ company.phone }}.</div>{% endif %}
       {% if error %}<div class="err">{{ error }}</div>{% endif %}
       <div class="acceptbox">
         <div class="restate">{% if pd != 'hidden' %}Total <b id="aTot">£{{ totals.total|money }}</b>{% else %}<b>Your quote</b>{% endif %}{% if totals.options_total %} <span class="acount">(<span class="optSel">{{ totals.options_selected }}</span> of {{ totals.options_total }} options selected)</span>{% endif %}{% if totals.monthly and pd != 'hidden' %} <span class="acount">+ £{{ totals.monthly|money }}/month</span>{% endif %}</div>
         <div class="arow2">
-          <span class="fldc"><label for="comments">Comments <small>(optional)</small></label>
-            <textarea id="comments" name="comments" rows="2" maxlength="2000" placeholder="Anything we should know?" {% if preview %}disabled{% endif %}></textarea></span>
           <span class="fldc"><label for="order_ref">Order / reference number <small>(optional)</small></label>
             <input id="order_ref" name="order_ref" maxlength="100" placeholder="e.g. PO 1234" {% if preview %}disabled{% endif %}></span>
         </div>
@@ -122,14 +371,14 @@
             This forms a binding agreement on the terms below; you have a 14-day cancellation right.</span></label>
         <div class="accept-row">
           <button class="btn accept" type="submit" id="acceptBtn" {% if preview %}disabled{% endif %}>Accept Proposal</button>
-          <a class="btn pdf" href="/p/{{ token }}/preview.pdf" target="_blank">⤓ Download PDF</a>
+          <a class="btn pdf" href="/p/{{ token }}/quotedoc" target="_blank" rel="noopener">⤓ Download PDF</a>
         </div>
         {% if not preview %}<a class="declinelink" id="declineLink" href="#decline">Decline this proposal…</a>{% endif %}
       </div>
       {% if preview %}<p class="prevnote">Preview — the accept and decline buttons are switched off here.</p>{% endif %}
     </div>
     {% else %}
-    <div class="actions"><a class="btn pdf" href="/p/{{ token }}/pdf" target="_blank">⤓ Download PDF</a> <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay 💳 View your payments &amp; receiptsamp; download</a></div>
+    <div class="sm8-actions"><a class="btn pdf" href="/p/{{ token }}/quotedoc" target="_blank" rel="noopener">⤓ Download PDF</a> <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay &amp; download</a></div>
     {% endif %}
   </form>
 
@@ -146,43 +395,55 @@
   </div>
   {% endif %}
 
-  <div class="qa" id="qa">
-    <h4>Questions &amp; answers</h4>
-    {% for q in questions %}
-    <div class="qrow"><span class="qwhen">{{ q.at.strftime('%d %b') }}</span><span class="qtext">{{ q.detail }}</span><span class="qnote">— we’ll reply by email</span></div>
-    {% endfor %}
-    {% if not preview %}
-    <form method="post" action="/p/{{ token }}/question" class="qform">
-      <input name="question" maxlength="1000" placeholder="Ask a question about this quote…" required>
-      <button class="btn pdf" type="submit">Send</button>
-    </form>
-    {% else %}{% if not questions %}<p class="qempty">No questions yet — customers can ask here.</p>{% endif %}{% endif %}
+  {# ---- How to proceed ---- #}
+  <div class="sm8-proceed">
+    {% if accepted %}
+    <div class="sm8-acc"><b>✓ Accepted</b> — thank you. This forms a binding agreement on the terms below.</div>
+    {% endif %}
+    <h4 class="bh" style="margin-top:16px">How to proceed</h4>
+    {% if not accepted %}<p>To accept this quote, fill in your name and tick the box above, then click <b>Accept Proposal</b> — we’ll be in touch to get you booked in. Any questions, call us on {{ company.phone }}.</p>
+    {% else %}<p>Thank you — this quote has been accepted. We’ll be in touch to get you booked in. Any questions, call us on {{ company.phone }}.</p>{% endif %}
   </div>
 
-  <div class="terms">
-    {% if pd != 'hidden' %}<h4>Payment schedule</h4>
-    <div class="sched">
-      {% for s in schedule.rows %}
-      <div class="srow{% if s.is_grant %} grant{% endif %}">
-        <span class="sbadge">{{ loop.index }}/{{ schedule.rows|length }}</span>
-        <span class="sname">{{ s.name }}{% if s.is_grant %} <span class="granttag">not payable</span>{% endif %}{% if s.basis %} <span class="sbasis">· {{ s.basis }}</span>{% endif %}</span>
-        <span class="samt" data-ct="{{ s.calc_type }}" data-val="{{ s.value|float }}" data-grant="{{ 1 if s.is_grant else 0 }}">£{{ s.amount|money }}</span>
-        {% if s.description %}<div class="sdesc">{{ s.description }}</div>{% endif %}
+
+
+
+
+  {# ---- Terms & Conditions: collapsed accordion at the very bottom ---- #}
+  {% set termsecs = sections|selectattr('is_terms')|list %}
+  <details class="sm8-terms-acc">
+    <summary>Terms &amp; Conditions</summary>
+    <div class="tbody">
+      {% for sec in termsecs %}
+      <div class="tblk">
+        {% if sec.heading %}<h5>{{ sec.heading }}</h5>{% endif %}
+        {% if sec.description %}<p>{{ sec.description }}</p>{% endif %}
+        {# preserve terms-block attachments: images inline, other files as links #}
+        {% for f in sec.files or [] %}{% if f.is_image %}<img class="itemimg" src="/p/{{ token }}/section-file/{{ f.id }}/{{ f.filename }}" alt="{{ f.filename }}" loading="lazy">{% endif %}{% endfor %}
+        {% set sdocs = (sec.files or [])|rejectattr('is_image')|list %}
+        {% if sdocs %}<div class="itemfiles">{% for f in sdocs %}<a href="/p/{{ token }}/section-file/{{ f.id }}/{{ f.filename }}" target="_blank">📎 {{ f.filename }}</a>{% endfor %}</div>{% endif %}
       </div>
       {% endfor %}
-      <div class="srow stot">
-        <span class="sname">Total</span>
-        <span class="samt" id="schedTot">£{{ schedule.total|money }}</span>
-      </div>
+      {# default Warranty/Disclaimer only when the quote carries no terms blocks of its own #}
+      {% if not termsecs %}
+      <div class="tblk"><h5>Warranty</h5><p>All work is covered by a 12-month parts &amp; labour warranty.</p></div>
+      <div class="tblk"><h5>Disclaimer</h5>
+        <p>This is a fixed quote based on the details described and does not include remedial work for
+        unforeseen circumstances, which would be charged at £55/hr plus materials + VAT, agreed beforehand.</p></div>
+      {% endif %}
     </div>
-    <p class="schednote">Payments to: {{ company.legal_name or company.name }} ·
-       Sort Code 30-94-55 · Account Number 31351762. A deposit becomes payable on acceptance for
-       quotes over £1,000; smaller jobs are settled on completion.</p>{% endif %}
-    <h4>Warranty</h4><p>All work is covered by a 12-month parts &amp; labour warranty.</p>
-    <h4>Disclaimer</h4>
-    <p>This is a fixed quote based on the details described and does not include remedial work for
-    unforeseen circumstances, which would be charged at £55/hr plus materials + VAT, agreed beforehand.</p>
+  </details>
+
+  {# ---- accreditations ---- #}
+  <div class="sm8-accred">
+    <img src="/static/accred_gassafe.jpg" alt="Gas Safe Register">
+    <img src="/static/accred_oftec.jpg" alt="OFTEC">
+    <img src="/static/accred_vaillant.jpg" alt="Vaillant Accredited Installer">
+    <img src="/static/accred_mcs.jpg" alt="MCS Certified">
+    <img src="/static/accred_recc.jpg" alt="RECC">
+    <img src="/static/accred_heatgeek.jpg" alt="Heat Geek Elite">
   </div>
+
   <div class="foot">{{ company.name }} · {{ company.web }} · {{ company.phone }}</div>
 </div>
 {% endblock %}
@@ -216,10 +477,10 @@ function recalc(){
   const disc=sub*ODP/100, vatNet=vat*(100-ODP)/100, tot=(sub-disc)+vatNet;
   const setTxt=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
   setTxt('tSub','£'+gbp(sub));setTxt('tDisc',gbp(disc));setTxt('tVat','£'+gbp(vatNet));
-  setTxt('tTot','£'+gbp(tot));setTxt('aTot','£'+gbp(tot));
+  setTxt('tTot','£'+gbp(tot));setTxt('tBal','£'+gbp(tot));setTxt('aTot','£'+gbp(tot));
   const nsel=document.querySelectorAll('input[type=checkbox].optline:checked').length;
   document.querySelectorAll('.optSel').forEach(e=>e.textContent=nsel);
-  document.querySelectorAll('input.optline').forEach(el=>{var it=el.closest('.item');if(it)it.classList.toggle('excluded',!el.checked);});
+  document.querySelectorAll('input.optline').forEach(el=>{var tr=el.closest('tr');if(tr)tr.classList.toggle('excluded',!el.checked);});
   recalcSchedule(tot);
 }
 // Mirror models.compute_schedule so the schedule ALWAYS reconciles to the live
@@ -287,3 +548,4 @@ if(dl&&db){dl.addEventListener('click',e=>{e.preventDefault();db.hidden=false;db
 const dc=document.getElementById('declineCancel');
 if(dc&&db){dc.addEventListener('click',()=>{db.hidden=true;});}
 </script>{% endblock %}
+</output>

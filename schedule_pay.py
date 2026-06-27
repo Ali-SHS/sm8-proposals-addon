@@ -7,7 +7,7 @@ pay link (global automation ON + the stage's auto_send) or leaves it for a manua
 "Send now". Every stage payment is a Stripe prepayment recorded as a jobpayment on
 the one job — the single final invoice nets them off. No sub-jobs.
 
-Control model (auto-by-default but fully controllable):
+Control model (Ali wants auto-by-default but totally controllable):
   - org_setting 'payment_automation_enabled' (default '0') — global master switch.
   - per-stage `auto_send` — a stage can be made manual even when the switch is on.
   - per-stage `trigger` + `trigger_offset_days` — WHEN it falls due.
@@ -237,11 +237,16 @@ def ensure_addresses(proposal_id):
         api = sm8_writeback.client()
         job = api.get_job(prop['sm8_job_uuid']) or {}
         site = (job.get('job_address') or '').strip()
-        cust = ''
+        # The customer/billing address is the JOB's billing address when set — a
+        # job can bill a different party (e.g. a landlord/company) than the site.
+        # Fall back to the company record only when the job has no billing address.
+        cust = (job.get('billing_address') or '').strip()
         cuid = job.get('company_uuid')
-        if cuid:
+        if not cust and cuid:
             comp = api.get_company(cuid) or {}
             cust = (comp.get('address') or comp.get('billing_address') or '').strip()
+        # normalise multi-line addresses to a single comma-separated line
+        cust = ', '.join(x.strip() for x in cust.splitlines() if x.strip())
     except Exception:
         return
     with db.get_conn() as c, c.cursor() as cur:
@@ -410,7 +415,7 @@ def record_stage_if_needed(session):
                 rb = receipt_pdf(pid, 'stage', tok, stage_id_md)
                 if rb and job_uuid:
                     sm8_writeback.upload_pdf(sm8_writeback.client(), job_uuid, rb,
-                                             f'Receipt-{qnum}-{stage_name}.pdf'[:90])
+                                             f'SHS-Receipt-{qnum}-{stage_name}.pdf'[:90])
             except Exception:
                 pass
     return 'recorded'

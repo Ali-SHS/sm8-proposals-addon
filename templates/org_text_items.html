@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Text Items — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ h1{font-size:17px;margin:0}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff} .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .tabs{display:flex;gap:4px;border-bottom:1px solid #d7dde5;background:#e7ebf0;padding:0 18px}
+ .tabs a{padding:10px 16px;font-size:13.5px;font-weight:700;text-decoration:none;color:var(--muted);border-bottom:3px solid transparent}
+ .tabs a.active{color:var(--accent);border-bottom-color:var(--accent)}
+ .tabs a.disabled{color:#aab3bf;cursor:default}
+ .wrap{max-width:860px;margin:0 auto;padding:18px}
+ .note{background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+ .ti-h{font-weight:700;margin:0 0 3px} .ti-b{color:var(--muted);font-size:13.5px}
+ .acts{display:flex;gap:8px;flex-shrink:0}
+ input[type=text]{padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:14.5px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% set cq = '?s=' ~ carry.s ~ '&job=' ~ carry.job ~ '&job_uuid=' ~ carry.job_uuid %}
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px">
+    <a class="btn ghost" href="/sm8/addon{{ cq }}">← Back to proposals</a>
+    <a class="btn ghost" href="/sm8/addon/org/settings?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Settings</a>
+    <h1>Templates &amp; Items</h1>
+  </div>
+  <form method="post" action="/sm8/addon/org/text-items/new" style="margin:0">
+    <input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+    <button class="btn add" type="submit">+ Add text item</button>
+  </form>
+</header>
+<nav class="tabs">
+  <a href="/sm8/addon/org/templates{{ cq }}">Templates</a>
+  <a href="/sm8/addon/org/packs{{ cq }}">Packs</a>
+  <a class="active" href="/sm8/addon/org/text-items{{ cq }}">Text Items</a>
+</nav>
+
+<div class="wrap">
+  <div class="note">A <b>text item</b> is a reusable block of text — a standard scope, a disclaimer, access notes —
+    that you drop into a quote as a text section from the builder's <b>Add text item</b>. Edit the wording here once
+    and reuse it everywhere.</div>
+
+  {% for it in items %}
+  <div class="card">
+    <div>
+      <p class="ti-h">{{ it.heading or 'Untitled' }}</p>
+      <div class="ti-b">{{ (it.body or '')[:180] }}{% if (it.body or '')|length > 180 %}…{% endif %}</div>
+    </div>
+    <div class="acts">
+      <a class="btn ghost" href="/sm8/addon/org/text-items/{{ it.id }}{{ cq }}">Edit</a>
+      <form method="post" action="/sm8/addon/org/text-items/delete" style="margin:0" onsubmit="return confirm('Delete this text item?')">
+        <input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+        <input type="hidden" name="iid" value="{{ it.id }}">
+        <button class="btn ghost" type="submit" style="color:var(--red)">✕</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="note">No text items yet — click <b>+ Add text item</b> to create your first reusable block.</div>
+  {% endfor %}
+</div>
+</body></html>

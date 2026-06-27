@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Materials — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .shell .grp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ h1{font-size:17px;margin:0}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .btn.dl{background:var(--accent);color:#fff}
+ .wrap{max-width:880px;margin:0 auto;padding:18px}
+ .note{background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+ .lock{background:#fff6e6;border:1px solid #f0d9a8;color:#7a5800;border-radius:10px;padding:11px 14px;font-weight:600;margin-bottom:14px}
+ .sec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;margin-bottom:14px}
+ .sec h2{font-size:14px;text-transform:uppercase;letter-spacing:.5px;color:var(--accent);margin:12px 0 4px}
+ .line{border-top:1px solid var(--line);padding:10px 0}
+ .line:first-of-type{border-top:0}
+ .lrow{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+ .fld{display:flex;flex-direction:column;gap:2px}
+ .fld label{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted)}
+ .fld input{padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;color:var(--ink)}
+ .fld input:disabled{background:#f4f6f8;color:#8a94a0}
+ .f-name{flex:1;min-width:200px}
+ .f-name input{width:100%}
+ .f-code input{width:120px}
+ .f-qty input{width:74px}
+ .f-price input{width:96px}
+ .iform{display:inline}
+ .rm{background:#fff;border:1px solid #cfd6df;border-radius:8px;color:#8a5050;font-size:14px;font-weight:700;padding:7px 11px;cursor:pointer;height:34px}
+ .rm:hover{border-color:#e7a5a5;color:var(--red)}
+ .save{background:#fff;border:1px solid #b9d9c4;border-radius:8px;color:var(--brand);font-size:12.5px;font-weight:700;padding:7px 11px;cursor:pointer;height:34px}
+ .comps{margin:8px 0 0 18px;padding-left:12px;border-left:2px solid #eef1f5}
+ .comp{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;padding:5px 0}
+ .comp .desc{flex:1;min-width:180px;font-size:13.5px;color:#374151;padding-bottom:6px}
+ .comp .pn{font-size:11.5px;color:var(--muted)}
+ .chint{font-size:11px;color:var(--muted);margin:2px 0 8px 18px}
+ .addrow{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+ .addrow .ttl{flex-basis:100%;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);margin-bottom:2px}
+ .empty{color:var(--muted);font-size:13.5px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+
+<header class="shell">
+  <div class="grp">
+    <a class="btn ghost" href="/sm8/addon/edit/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to builder</a>
+    <h1>Materials — Quote #{{ p.quote_ref or p.number }}</h1>
+  </div>
+  <div class="grp">
+    <a class="btn dl" href="{{ base_url }}/p/{{ p.public_token }}/materials.csv" target="_blank" rel="noopener">⤓ Download CSV</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="note">This is the <b>materials / order list</b> for this quote. Pack lines show the parts inside them.
+    Editing a <b>line</b> quantity or price changes the customer quote total. Editing a <b>part inside a pack</b>
+    changes only the materials/order list (the supplier CSV), not the price.</div>
+
+  {% if request.args.get('msg') %}<div class="note" style="background:#eef6ee;border-color:#bfe3cd;color:#155e35">{{ request.args.get('msg') }}</div>{% endif %}
+
+  {% if locked %}<div class="lock">This quote has been accepted and is locked — materials are read-only here. Create a variation in the builder to edit again.</div>{% endif %}
+
+  {% if not groups %}
+    <div class="sec"><p class="empty">No material lines on this quote yet.</p></div>
+  {% endif %}
+
+  {% for g in groups %}
+  <div class="sec">
+    <h2>{{ g.heading or 'Materials' }}</h2>
+
+    {% for it in g.lines %}
+    <div class="line">
+      {# --- the priced LINE (changing qty/price affects the quote total) --- #}
+      <form method="post" action="/sm8/addon/materials/line/update" class="lrow">
+        {{ ctx() }}
+        <input type="hidden" name="proposal_id" value="{{ p.id }}">
+        <input type="hidden" name="item_id" value="{{ it.id }}">
+        <span class="fld f-name"><label>Material</label>
+          <input name="heading" value="{{ it.heading or '' }}" placeholder="Item name" {% if locked %}disabled{% endif %}></span>
+        <span class="fld f-code"><label>Part code</label>
+          <input name="item_code" value="{{ it.item_code or '' }}" placeholder="Code" {% if locked %}disabled{% endif %}></span>
+        <span class="fld f-qty"><label>Qty</label>
+          <input name="qty" value="{{ it.qty|qty }}" {% if locked %}disabled{% endif %}></span>
+        <span class="fld f-price"><label>Unit price £</label>
+          <input name="unit_price" value="{{ it.unit_price }}" title="The line price — this DOES change the customer quote total" {% if locked %}disabled{% endif %}></span>
+        {% if not locked %}<button class="save" type="submit" title="Save this line">Save</button>{% endif %}
+      </form>
+      {% if not locked %}
+      <form method="post" action="/sm8/addon/materials/line/delete" class="iform" onsubmit="return confirm('Remove this material line from the quote?')" style="margin-top:-34px;float:right">
+        {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="item_id" value="{{ it.id }}">
+        <button class="rm" type="submit" title="Remove line (changes the quote total)">✕</button>
+      </form>
+      {% endif %}
+
+      {# --- pack COMPONENTS (order list only; do NOT change the price) --- #}
+      {% if it.components %}
+      <div class="comps">
+        {% for c in it.components %}
+        <div class="comp">
+          <span class="desc">{{ c.heading or '—' }}{% if c.part_number %}<br><span class="pn">Part #: {{ c.part_number }}</span>{% endif %}</span>
+          <form method="post" action="/sm8/addon/materials/component/qty" class="lrow" style="gap:6px">
+            {{ ctx() }}
+            <input type="hidden" name="proposal_id" value="{{ p.id }}">
+            <input type="hidden" name="component_id" value="{{ c.id }}">
+            <span class="fld f-qty"><label>Qty</label>
+              <input name="qty" value="{{ c.qty|qty }}" {% if locked %}disabled{% endif %}></span>
+            {% if not locked %}<button class="save" type="submit">Save</button>{% endif %}
+          </form>
+          {% if not locked %}
+          <form method="post" action="/sm8/addon/materials/component/delete" class="iform" onsubmit="return confirm('Remove this part from the order list?')">
+            {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="component_id" value="{{ c.id }}">
+            <button class="rm" type="submit" title="Remove part (order list only)">✕</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+        <p class="chint" style="margin-left:0">Part quantities above affect the materials/order list, not the price.</p>
+
+        {% if not locked %}
+        <form method="post" action="/sm8/addon/materials/component/add" class="comp" style="margin-top:4px">
+          {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="item_id" value="{{ it.id }}">
+          <span class="fld f-name" style="min-width:160px"><label>Add a part to this pack</label>
+            <input name="heading" placeholder="Part description" required></span>
+          <span class="fld f-code"><label>Part #</label><input name="part_number" placeholder="optional"></span>
+          <span class="fld f-qty"><label>Qty</label><input name="qty" value="1"></span>
+          <button class="save" type="submit">+ Add part</button>
+        </form>
+        <form method="post" action="/sm8/addon/materials/reprice" class="comp" style="margin-top:6px">
+          {{ ctx() }}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input type="hidden" name="item_id" value="{{ it.id }}">
+          <button class="save" type="submit" title="Recompute this pack's price = sum of its components' catalogue prices × qty">↻ Reprice line from its components</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    {# --- add a brand-new material LINE to this section (affects the price) --- #}
+    {% if not locked %}
+    <form method="post" action="/sm8/addon/materials/line/add" class="addrow">
+      {{ ctx() }}
+      <input type="hidden" name="proposal_id" value="{{ p.id }}">
+      <input type="hidden" name="section" value="{{ g.heading }}">
+      <span class="ttl">Add material to “{{ g.heading or 'Materials' }}”</span>
+      <span class="fld f-name"><label>Description</label><input name="heading" placeholder="Item name" required></span>
+      <span class="fld f-code"><label>Part #</label><input name="item_code" placeholder="optional"></span>
+      <span class="fld f-qty"><label>Qty</label><input name="qty" value="1"></span>
+      <span class="fld f-price"><label>Unit price £</label><input name="unit_price" value="0"></span>
+      <button class="btn add" type="submit" style="height:34px;padding:7px 14px">+ Add material</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+</body></html>

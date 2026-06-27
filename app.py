@@ -1,14 +1,15 @@
-"""Proposals — Flask app (customer-facing page + accept + PDF)."""
+"""SHS Proposals — Flask app (customer-facing page + accept + PDF)."""
 import os
 from pathlib import Path
 
 from flask import (Flask, abort, render_template, request,
-                   send_file, redirect, url_for, jsonify)
+                   send_file, redirect, url_for, jsonify, Response)
 
 import config
 import models
 import pdf as pdfgen
 import sm8_writeback
+import text_items
 import materials
 import sm8_addon
 import sm8_tax
@@ -17,8 +18,20 @@ import packs as packlib
 import suppliers as supplierlib
 import catalog
 import copy
+import threading
 
 app = Flask(__name__)
+
+def _bg(fn, *a, **kw):
+    """Fire-and-forget a slow side effect (e.g. a ServiceM8 diary note) in a
+    daemon thread so it never blocks the page. Each thread opens its own DB
+    connection (db.get_conn() is per-call) and SM8 client; errors are swallowed."""
+    def run():
+        try:
+            fn(*a, **kw)
+        except Exception:
+            pass
+    threading.Thread(target=run, daemon=True).start()
 app.config['MAX_CONTENT_LENGTH'] = config.MAX_UPLOAD_MB * 1024 * 1024
 app.jinja_env.filters['money'] = pdfgen._money
 
@@ -79,8 +92,11 @@ def view_proposal(token):
     # view tracking — internal previews (builder iframe) don't count as the
     # customer opening it, so they don't pollute status or the activity log
     preview = request.args.get('preview') == '1'
-    if not preview:
-        models.record_event(prop['id'], ver['id'], 'viewed', ip=client_ip())
+    _vip = client_ip() or ''
+    _excl = [x.strip() for x in (models.get_org_setting('view_exclude_ips', '') or '').split(',') if x.strip()]
+    _skip = _vip in ('127.0.0.1', '::1', '', '?') or any(_vip.startswith(p) for p in _excl)
+    if not preview and not _skip:
+        models.record_event(prop['id'], ver['id'], 'viewed', ip=_vip)
         if prop['status'] in ('draft', 'sent'):
             models.mark_status(prop['id'], 'viewed')
     return _customer_page(data, token, preview=preview)
@@ -160,6 +176,16 @@ def _finalise_accept(data, signature, basis, ip, comments=None, order_ref=None,
                                + (f' · ref {order_ref}' if order_ref else '')
                                + (f' · comments: {comments}' if comments else ''),
                         ip=ip)
+
+    # Capture-only feedback/learning loop: record the accepted snapshot (+ diff
+    # vs the auto-quote original) and learn material prices into the catalogue.
+    # Best-effort; never affects the accept pipeline.
+    try:
+        from autoquote import feedback
+        feedback.capture_final(prop['id'], 'accepted')
+        feedback.learn_prices(prop['id'])
+    except Exception:
+        pass
 
     accepted_meta = {'by': signature, 'ip': ip, 'basis': basis}
 
@@ -302,6 +328,8 @@ def email_open_pixel(token):
                     headers={'Cache-Control': 'no-store, max-age=0'})
 
 
+@app.get('/p/<token>/quotedoc')
+@app.get('/p/<token>/quote.pdf')
 @app.get('/p/<token>/preview.pdf')
 def preview_pdf(token):
     data = models.get_by_token(token)
@@ -310,15 +338,103 @@ def preview_pdf(token):
     totals = models.compute_totals(data['items'], overall_discount_pct=models.odp(data['proposal']))
     schedule = models.schedule_for(data['version']['id'], totals['total'])
     pdf_bytes = pdfgen.render_pdf(data, totals, totals['chosen_ids'], None, schedule)
-    from flask import Response
+    return _pdf_http(pdf_bytes, data['proposal'])
+
+
+def _pdf_filename(prop):
+    """A filing-friendly download name: '<job number> <quote title>.pdf'."""
+    import re
+    jobno = (str(prop.get('sm8_job_number') or '').strip() or str(prop.get('number') or '')).strip()
+    title = (prop.get('title') or 'Quote').strip()
+    name = re.sub(r'\s+', ' ', f'{jobno} {title}').strip()
+    name = re.sub(r'[\\/:*?"<>|]+', '-', name)  # strip filename-illegal chars
+    return f'{name}.pdf'
+
+
+def _pdf_http(pdf_bytes, prop):
+    """Inline PDF, or a forced download when ?dl=1 — octet-stream + attachment so
+    a PDF-handler extension (e.g. Adobe Acrobat) can't intercept the save."""
+    fname = _pdf_filename(prop)
+    if request.args.get('dl') == '1':
+        return Response(pdf_bytes, mimetype='application/octet-stream',
+                        headers={'Content-Disposition': f'attachment; filename="{fname}"',
+                                 'Cache-Control': 'no-store, max-age=0'})
     return Response(pdf_bytes, mimetype='application/pdf',
-                    headers={'Content-Disposition':
-                             f'inline; filename="Quote-{data["proposal"]["number"]}-preview.pdf"',
-                             # previews must always reflect the live quote —
-                             # the proxy was caching these for 4 hours
+                    headers={'Content-Disposition': f'inline; filename="{fname}"',
                              'Cache-Control': 'no-store, max-age=0'})
 
 
+@app.get('/sm8/addon/quotedoc/<int:pid>')
+@app.get('/sm8/addon/pdf/<int:pid>')
+def addon_quote_pdf(pid):
+    """Live quote PDF served under the add-on path. The customer-facing
+    /p/<token>/quote.pdf can be caught by office ad/privacy blockers (it sits on
+    the public /p/ path); every /sm8/addon/ page already loads fine through
+    those blockers, so the office Preview/Save-to-PDF buttons use this instead."""
+    data = models.get_by_id(pid)
+    if not data:
+        abort(404)
+    # Durable access: a live add-on session OR the proposal's own stable public
+    # token (?k=). The add-on JWT (?s=) expires after a few hours, so a saved or
+    # shared /sm8/addon/quotedoc link would otherwise stop working; the public
+    # token is the same secret the customer already holds, so it leaks nothing new.
+    key = request.args.get('k')
+    if not (sm8_addon.context_from_request(request)
+            or (key and key == data['proposal'].get('public_token'))):
+        abort(403)
+    totals = models.compute_totals(data['items'], overall_discount_pct=models.odp(data['proposal']))
+    schedule = models.schedule_for(data['version']['id'], totals['total'])
+    pdf_bytes = pdfgen.render_pdf(data, totals, totals['chosen_ids'], None, schedule)
+    return _pdf_http(pdf_bytes, data['proposal'])
+
+
+@app.get('/sm8/addon/quotedoc/<int:pid>/view')
+def addon_quote_view(pid):
+    """In-add-on PDF viewer. ServiceM8's add-on frame can't render a raw PDF and
+    can't open a new tab, but it *can* show a normal same-origin HTML page, so we
+    rasterise the quote to page images and display those, with a Back button."""
+    data = models.get_by_id(pid)
+    if not data:
+        abort(404)
+    key = request.args.get('k')
+    if not (sm8_addon.context_from_request(request)
+            or (key and key == data['proposal'].get('public_token'))):
+        abort(403)
+    totals = models.compute_totals(data['items'], overall_discount_pct=models.odp(data['proposal']))
+    schedule = models.schedule_for(data['version']['id'], totals['total'])
+    pdf_bytes = pdfgen.render_pdf(data, totals, totals['chosen_ids'], None, schedule)
+    import fitz, base64
+    doc = fitz.open(stream=pdf_bytes, filetype='pdf')
+    pages = [base64.b64encode(pg.get_pixmap(dpi=140).tobytes('png')).decode()
+             for pg in doc]
+    pdf_b64 = base64.b64encode(pdf_bytes).decode()
+    dl = f"{config.BASE_URL}/p/{data['proposal']['public_token']}/preview.pdf"
+    return render_template('pdf_view.html', pages=pages, p=data['proposal'], dl_url=dl, pdf_b64=pdf_b64)
+
+
+@app.get('/sm8/addon/quotedoc/<int:pid>/pdfpage')
+def addon_quote_pdfpage(pid):
+    """Opens the *real* PDF in a new tab without ever hitting a blockable PDF URL:
+    this route returns an HTML page (which managed blockers leave alone, like the
+    /view page) that embeds the PDF as an inline data: URL. Chrome renders it in
+    its normal PDF viewer (with save/print) in the new tab."""
+    data = models.get_by_id(pid)
+    if not data:
+        abort(404)
+    key = request.args.get('k')
+    if not (sm8_addon.context_from_request(request)
+            or (key and key == data['proposal'].get('public_token'))):
+        abort(403)
+    totals = models.compute_totals(data['items'], overall_discount_pct=models.odp(data['proposal']))
+    schedule = models.schedule_for(data['version']['id'], totals['total'])
+    pdf_bytes = pdfgen.render_pdf(data, totals, totals['chosen_ids'], None, schedule)
+    import base64
+    return render_template('pdf_page.html',
+                           pdf_b64=base64.b64encode(pdf_bytes).decode(),
+                           p=data['proposal'])
+
+
+@app.get('/p/<token>/accepteddoc')
 @app.get('/p/<token>/pdf')
 def download_pdf(token):
     data = models.get_by_token(token)
@@ -350,10 +466,23 @@ def materials_csv(token):
 # ServiceM8 add-on (job-card button -> in-ServiceM8 proposal builder)
 # ---------------------------------------------------------------------------
 
-def _resolve_job(ctx):
+# Short-lived cache for resolved jobs: the SM8 `job/<uuid>` endpoint takes ~2.5s
+# per call, and every add-on page (proposals list, builder, display) resolves the
+# same job. Caching for a couple of minutes makes navigating the add-on feel
+# instant without going stale within an editing session.
+_JOB_CACHE = {}
+_JOB_CACHE_TTL = 120  # seconds
+
+
+def _resolve_job(ctx, force=False):
     """Resolve the add-on context to a job dict {uuid, number, customer, email,
-    description} using the ServiceM8 API."""
-    import sys
+    description} using the ServiceM8 API. Cached for _JOB_CACHE_TTL seconds."""
+    import sys, time as _time
+    key = ctx.get('job_uuid') or ('n:' + str(ctx.get('job_number') or ''))
+    if not force and key:
+        hit = _JOB_CACHE.get(key)
+        if hit and (_time.time() - hit[0]) < _JOB_CACHE_TTL:
+            return hit[1]
     sys.path.insert(0, config.SM8_LIB)
     from sm8_api import SM8API
     api = SM8API()
@@ -375,13 +504,39 @@ def _resolve_job(ctx):
         email = comp.get('email') or api.get_primary_contact_email(job['company_uuid'])
     except Exception:
         pass
-    return {
+    result = {
         'uuid': job['uuid'],
         'number': job.get('generated_job_id') or job.get('job_number') or '',
         'customer': cust, 'email': email,
         'description': (job.get('job_description') or '').split('\n')[0][:120].strip(),
         'address': (job.get('job_address') or '').strip(),
     }
+    if key:
+        _JOB_CACHE[key] = (_time.time(), result)
+    return result
+
+
+def _recent_spruce(limit=5):
+    """Recent Spruce report captures not yet drafted (add-on home shortcuts)."""
+    try:
+        import db
+        with db.cursor() as cur:
+            cur.execute("SELECT id, received_at, payload FROM spruce_intake "
+                        "WHERE payload IS NOT NULL AND status <> 'drafted' "
+                        "ORDER BY id DESC LIMIT %s", (limit,))
+            rows = cur.fetchall()
+    except Exception:
+        return []
+    out = []
+    for r in rows:
+        p = r['payload'] if isinstance(r['payload'], dict) else {}
+        j = p.get('job') or {}
+        who = ' '.join(x for x in (j.get('homeowner_first_name'), j.get('homeowner_last_name')) if x).strip() \
+            or ' '.join(x for x in (j.get('first_name'), j.get('last_name')) if x).strip() or 'Spruce report'
+        addr = ', '.join(x for x in (j.get('address'), j.get('postcode')) if x)
+        out.append({'id': r['id'], 'who': who, 'addr': addr,
+                    'when': r['received_at'].strftime('%d %b %H:%M') if r['received_at'] else ''})
+    return out
 
 
 def _addon_render(ctx, job, **extra):
@@ -393,7 +548,7 @@ def _addon_render(ctx, job, **extra):
                            templates=proposal_templates.TEMPLATES,
                            org_templates=models.list_org_templates(),
                            company=config.COMPANY, base_url=config.BASE_URL,
-                           carry=carry, **extra)
+                           carry=carry, spruce_reports=_recent_spruce(), **extra)
 
 
 @app.get('/sm8/manifest.json')
@@ -411,7 +566,7 @@ def sm8_manifest():
 def sm8_activate():
     import sm8_oauth
     if not config.SM8_APP_SECRET:
-        return ('Proposals is not ready to activate yet — the add-on secret '
+        return ('SHS Proposals is not ready to activate yet — the add-on secret '
                 'is not set on the server.'), 503
     return redirect(sm8_oauth.authorize_url(sm8_oauth.redirect_uri(request)))
 
@@ -494,30 +649,42 @@ def sm8_addon_new():
         abort(404)
     sel = request.form.get('template', 'repair')
     price_display = request.form.get('price_display', 'line')
+    import datetime as _dt
     if sel.startswith('db:') and sel[3:].isdigit():
-        # saved org template (Copy to Template): snapshot already includes the
-        # always-include catalog lines from its source quote
+        # saved org template: edited in the full builder as its own draft
+        # proposal, so we DUPLICATE that draft onto this job (identical content),
+        # then resolve merge tags against the job.
         otpl = models.get_org_template(int(sel[3:]))
         if not otpl:
             return _addon_render(ctx, job, error='Unknown template.'), 400
-        raw_title = otpl.get('title') or job['description'] or 'Quote'
-        items = models.org_template_items(otpl['id'])
-        stages = (models.schedule_template_stages(otpl['schedule_template_id'])
-                  if otpl.get('schedule_template_id') else None)
-        price_display = otpl.get('price_display') or price_display
-        tpl_detail = f"saved template: {otpl['name']}"
-    else:
-        tpl = proposal_templates.get(sel)
-        if not tpl:
-            return _addon_render(ctx, job, error='Unknown template.'), 400
-        raw_title = tpl.get('title') or job['description'] or 'Quote'
-        items = copy.deepcopy(tpl['items'])
-        items += [catalog.as_line(ci) for ci in catalog.always_include_items()]
-        # the org-editable schedule template (by name) beats the code fallback
-        stages = models.schedule_template_stages_by_name(tpl.get('schedule_template')) \
-            or (copy.deepcopy(tpl['stages']) if tpl.get('stages') else None)
-        tpl_detail = sel
-    import datetime as _dt
+        bpid = models.ensure_template_draft(otpl['id'])
+        if not bpid:
+            return _addon_render(ctx, job, error='That template has no content yet.'), 400
+        newpid = models.duplicate_proposal(bpid, to_job={
+            'uuid': job['uuid'], 'number': str(job['number']),
+            'customer_name': job['customer'], 'customer_email': job['email']})
+        if not newpid:
+            return _addon_render(ctx, job, error='Could not create the quote.'), 400
+        models.apply_job_context(
+            newpid, job,
+            valid_until=_dt.date.today() + _dt.timedelta(days=models.default_expiry_days()),
+            title=otpl.get('title') or job['description'] or 'Quote')
+        ndata = models.get_by_id(newpid)
+        models.record_event(newpid, ndata['version']['id'],
+                            'created_via_addon', detail=f"saved template: {otpl['name']}")
+        return redirect(_builder_url(newpid))
+    # ---- built-in code template -> global standard terms ----
+    org_template_id = None
+    tpl = proposal_templates.get(sel)
+    if not tpl:
+        return _addon_render(ctx, job, error='Unknown template.'), 400
+    raw_title = tpl.get('title') or job['description'] or 'Quote'
+    items = copy.deepcopy(tpl['items'])
+    items += [catalog.as_line(ci) for ci in catalog.always_include_items()]
+    # the org-editable schedule template (by name) beats the code fallback
+    stages = models.schedule_template_stages_by_name(tpl.get('schedule_template')) \
+        or (copy.deepcopy(tpl['stages']) if tpl.get('stages') else None)
+    tpl_detail = sel
     # fill <Name>/<install-address>-style template tags from the job; whatever
     # can't resolve survives and the send gate lists it
     mctx = models.merge_ctx(job)
@@ -535,7 +702,8 @@ def sm8_addon_new():
         number=number,
         valid_until=_dt.date.today() + _dt.timedelta(days=models.default_expiry_days()),
         stages=stages,
-        price_display=price_display)
+        price_display=price_display,
+        template_id=org_template_id)
     models.record_event(data['proposal']['id'], data['version']['id'],
                         'created_via_addon', detail=tpl_detail)
     # straight into the editor for the new quote — no hunting it out of the list
@@ -561,7 +729,7 @@ def _builder_render(ctx, pid, **extra):
     for it in data['items']:
         it['tax_uuid'] = (it.get('sm8_tax_rate_uuid')
                           or sm8_tax.uuid_for_rate(it.get('vat_rate')))
-    groups = models.group_items(data['items'])
+    groups = models.group_items(data['items'], sections=data.get('sections'))
     section_images = models.section_images_by_label(data)
     subs = models.compute_running_subtotals(data['items'])
     raw_stages = models.get_payment_stages(data['version']['id'])
@@ -569,16 +737,29 @@ def _builder_render(ctx, pid, **extra):
         else models.schedule_for(data['version']['id'], totals['total'])
     stages = [dict(r, amount=c['amount'])
               for r, c in zip(raw_stages, computed['rows'])] if raw_stages else []
+    _pay_triggers, _stripe_ok = [], False
+    try:
+        import schedule_pay as _sp, deposits as _dep
+        for _st in stages:
+            _rec = _sp.get_by_stage(_st['id'])
+            _st['pay_status'] = _rec['status'] if _rec else 'pending'
+        _pay_triggers, _stripe_ok = _sp.TRIGGERS, _dep.enabled()
+    except Exception:
+        pass
     carry = {'s': request.values.get('s', ''),
              'job': request.values.get('job', ''),
-             'job_uuid': request.values.get('job_uuid', '')}
+             'job_uuid': request.values.get('job_uuid', ''),
+             'app': request.values.get('app', '')}
     locked = data['version']['is_locked']
     activity = _friendly_events(models.list_events(pid, limit=30))
     return render_template('builder.html', p=data['proposal'], v=data['version'],
+                           pay_triggers=_pay_triggers, stripe_ok=_stripe_ok,
                            groups=groups, subs=subs, section_images=section_images,
                            activity=activity, tax_rates=tax_rates,
                            sched_templates=models.list_schedule_templates(),
+                           current_sched_template=data['version'].get('schedule_template_id'),
                            totals=totals, company=config.COMPANY, base_url=config.BASE_URL,
+                           text_items=text_items.active_items(),
                            carry=carry, locked=locked, packs=packlib.PACKS,
                            db_packs=packlib.list_db_packs(),
                            stages=stages, sched_total=computed['total'], **extra)
@@ -593,11 +774,11 @@ def _require_ctx():
 
 # ---- autosave plumbing ----------------------------------------------------
 # The builder autosaves field edits in the background (no per-row Save buttons).
-# When JS posts with the X-Proposals-Ajax header we return fresh totals as JSON instead
+# When JS posts with the X-SHS-Ajax header we return fresh totals as JSON instead
 # of redirecting, so the sticky header's live total can update in place.
 
 def _wants_json():
-    return request.headers.get('X-Proposals-Ajax') == '1'
+    return request.headers.get('X-SHS-Ajax') == '1'
 
 
 def _totals_payload(pid):
@@ -607,6 +788,7 @@ def _totals_payload(pid):
         return {'ok': False}
     m = pdfgen._money
     totals = models.compute_totals(data['items'], overall_discount_pct=models.odp(data['proposal']))
+    groups = models.group_items(data['items'], sections=data.get('sections'))
     raw = models.get_payment_stages(data['version']['id'])
     computed = (models.compute_schedule(totals['total'], raw) if raw
                 else models.schedule_for(data['version']['id'], totals['total']))
@@ -622,6 +804,7 @@ def _totals_payload(pid):
         'sched_total': m(computed['total']),
         'discount_pct': '%g' % float(totals['discount_pct']),
         'discount_amount': m(totals['discount_amount']),
+        'sections': {g['section']: m(g['subtotal']) for g in groups},
     }
 
 
@@ -636,6 +819,11 @@ def _saved(pid, fallback_pid=None):
 def builder_edit(pid):
     ctx = _require_ctx()
     models.ensure_stages(pid)
+    try:
+        import mobile_edit
+        _bg(mobile_edit.ensure_diary_link, pid)   # diary-note write-back in the background (don't block the page)
+    except Exception:
+        pass
     q = (request.args.get('q') or '').strip()
     results = catalog.search(q) if q else []
     return _builder_render(ctx, pid, q=q, results=results)
@@ -666,6 +854,24 @@ def builder_settings():
     return _saved(pid)
 
 
+@app.post('/sm8/addon/section/add')
+def builder_section_add():
+    """Add a new (pricing) section with a sensible default name the user renames
+    in the section heading. Starts with one blank price line so the section
+    appears in the builder ready to fill."""
+    _require_ctx()
+    pid = int(request.form['proposal_id'])
+    data = models.get_by_id(pid)
+    existing = {(sec.get('heading') or '').strip().lower()
+                for sec in (data['sections'] if data else [])}
+    base, name, n = 'New section', 'New section', 2
+    while name.strip().lower() in existing:
+        name, n = f'{base} {n}', n + 1
+    new_id = models.add_item(pid, {'section': name, 'item_type': 'price',
+                                   'qty': 1, 'unit_price': 0, 'vat_rate': 20})
+    return redirect(_builder_url(pid) + (f'#i{new_id}' if new_id else ''))
+
+
 @app.post('/sm8/addon/item/add')
 def builder_item_add():
     _require_ctx()
@@ -674,6 +880,27 @@ def builder_item_add():
     fields['item_type'] = request.form.get('item_type', 'price')
     new_id = models.add_item(pid, fields)
     # land on the new line rather than snapping back to the top of the page
+    return redirect(_builder_url(pid) + (f'#i{new_id}' if new_id else ''))
+
+
+@app.post('/sm8/addon/item/add-text-item')
+def builder_add_text_item():
+    """Insert a saved Text Item (from the library) as a text block on the quote."""
+    _require_ctx()
+    pid = int(request.form['proposal_id'])
+    tid = request.form.get('text_item_id', '')
+    ti = text_items.get(int(tid)) if tid.isdigit() else None
+    if not ti:
+        abort(404)
+    new_id = models.add_item(pid, {'item_type': 'text',
+                                   'heading': ti.get('heading') or '',
+                                   'description': ti.get('body') or '',
+                                   'section': request.form.get('section') or None})
+    if new_id:
+        try:
+            text_items.copy_files_to_item(int(tid), new_id)
+        except Exception:
+            pass
     return redirect(_builder_url(pid) + (f'#i{new_id}' if new_id else ''))
 
 
@@ -868,6 +1095,23 @@ def section_image(token, sid):
     return send_file(path, as_attachment=False)
 
 
+@app.get('/p/<token>/section-file/<int:fid>/<path:fname>')
+def section_file_dl(token, fid, fname):
+    """Serve a SECTION attachment (terms-block file copied onto the quote),
+    scoped to the proposal's secret link: the file must belong to a section on
+    this proposal's current version."""
+    data = models.get_by_token(token)
+    if not data:
+        abort(404)
+    f = models.get_section_file(fid)
+    sec_ids = {s['id'] for s in data.get('sections', [])}
+    if not f or f['section_id'] not in sec_ids or not os.path.exists(f['stored_path']):
+        abort(404)
+    return send_file(f['stored_path'], mimetype=f.get('mime') or None,
+                     as_attachment=not (f.get('mime') or '').startswith('image/'),
+                     download_name=f['filename'])
+
+
 @app.get('/p/<token>/file/<int:fid>/<path:fname>')
 def item_file(token, fid, fname):
     """Serve a line attachment, scoped to the proposal's secret link: the file
@@ -967,6 +1211,53 @@ def _friendly_events(events):
 # Split view: the real customer doc in an iframe (?preview=1 so it doesn't log
 # a customer view) + a send panel gated by models.validate_for_send.
 
+def _email_ctx(prop, totals=None):
+    """Merge-tag values for the quote email (<Name>, <quote-no>, <company>, …)."""
+    cust = (prop.get('customer_name') or '').strip()
+    vu = prop.get('valid_until')
+    # site/customer address (1st line + full) — best-effort from the SM8 job
+    addr1, addrfull = '', ''
+    ju = prop.get('sm8_job_uuid')
+    if ju:
+        try:
+            j = sm8_writeback.client().get_job(ju) or {}
+            raw = (j.get('job_address') or '').strip()
+            addrfull = raw.replace('\n', ', ')
+            addr1 = raw.split('\n')[0].strip().rstrip(',')
+        except Exception:
+            pass
+    # Greeting first name: the SM8 contact we're emailing, else the billing
+    # contact, else the job contact, else the customer name's first word.
+    greet = ''
+    if ju:
+        recip = (prop.get('customer_email') or '').strip().lower()
+        try:
+            cons = sm8_writeback.client()._get(
+                'jobcontact.json', {'$filter': "job_uuid eq '%s'" % ju}) or []
+            _fn = lambda c: (c.get('first') or '').strip()
+            pick = (next((c for c in cons if (c.get('email') or '').strip().lower() == recip and _fn(c)), None)
+                    or next((c for c in cons if (c.get('type') or '').upper() == 'BILLING' and _fn(c)), None)
+                    or next((c for c in cons if (c.get('type') or '').upper() == 'JOB' and _fn(c)), None))
+            if pick:
+                greet = _fn(pick)
+        except Exception:
+            pass
+    greet = greet or (cust.split()[0] if cust else '')
+    return {
+        'name': greet, 'customername': cust, 'customer': cust,
+        'firstname': greet,
+        'company': config.COMPANY['name'], 'companyname': config.COMPANY['name'],
+        'quoteno': prop.get('quote_ref') or prop.get('number'), 'number': prop.get('quote_ref') or prop.get('number'),
+        'jobnumber': prop.get('sm8_job_number') or prop.get('number'),
+        'total': (f"{float(totals['total']):.2f}" if totals else ''),
+        'validuntil': (vu.strftime('%d %B %Y') if hasattr(vu, 'strftime') else (vu or '')),
+        'phone': config.COMPANY['phone'],
+        'address': addr1, 'customeraddress': addr1, 'siteaddress': addr1, 'jobaddress': addr1,
+        'addressfull': addrfull, 'fulladdress': addrfull,
+        'email': prop.get('customer_email') or '', 'customeremail': prop.get('customer_email') or '',
+    }
+
+
 def _preview_render(ctx, pid, status_code=200, **extra):
     data = models.get_by_id(pid)
     if not data:
@@ -977,9 +1268,18 @@ def _preview_render(ctx, pid, status_code=200, **extra):
                or models.latest_event(pid, 'marked_sent'))
     carry = {'s': request.values.get('s', ''),
              'job': request.values.get('job', ''),
-             'job_uuid': request.values.get('job_uuid', '')}
+             'job_uuid': request.values.get('job_uuid', ''),
+             'app': request.values.get('app', '')}
+    _et = models.email_template(); _ec = _email_ctx(data['proposal'], totals)
+    email_subject = models.resolve_merge_tags(_et['subject'], _ec)
+    email_message = models.resolve_merge_tags(_et['message'], _ec)
+    _bill = (data['proposal'].get('billing_email') or '').strip()
+    _to = (data['proposal'].get('customer_email') or '').strip()
+    email_cc = _bill if (_bill and _bill.lower() != _to.lower()) else ''
     body = render_template('preview.html', p=data['proposal'], v=data['version'],
                            totals=totals, problems=problems, sent_ev=sent_ev,
+                           email_cc=email_cc,
+                           email_subject=email_subject, email_message=email_message,
                            activity=_friendly_events(models.list_events(pid, limit=30)),
                            company=config.COMPANY, base_url=config.BASE_URL,
                            carry=carry, locked=data['version']['is_locked'],
@@ -1012,6 +1312,20 @@ def _apply_send_panel_fields(pid):
     return models.get_by_id(pid)
 
 
+QUOTE_SENT_QUEUE = '35920ab3-b7b4-45fe-92a6-2044d4cc605b'  # ServiceM8 Dispatch queue "3a. Quote Sent"
+
+
+def _move_job_to_quote_sent(api, job_uuid):
+    """Best-effort: drop the ServiceM8 job into the 'Quote Sent' dispatch queue
+    once its quote has gone out. Never raises — a queue move must not fail a send."""
+    if not job_uuid:
+        return
+    try:
+        api.update_job(job_uuid, {'queue_uuid': QUOTE_SENT_QUEUE})
+    except Exception:
+        pass
+
+
 def _file_quote_on_job(api, data, totals, schedule):
     """Send-time job-card filing: attach the quote PDF to the ServiceM8 job and
     write the materials list as a structured note. Returns the attachment uuid
@@ -1036,18 +1350,21 @@ def _file_quote_on_job(api, data, totals, schedule):
     return att_uuid
 
 
-@app.post('/sm8/addon/send/<int:pid>')
-def builder_send(pid):
-    ctx = _require_ctx()
-    data = _apply_send_panel_fields(pid)
+def _send_proposal(pid, staff_uuid, subject=None, message=None, cc=None):
+    """Send a proposal to its customer: file the quote PDF on the ServiceM8 job,
+    email the customer (PDF + accept link), copy the office, record the events and
+    mark it sent. Shared by the desktop builder (builder_send) and the mobile
+    quick-edit so both send identically. Returns (ok: bool, error: str | None)."""
+    data = models.get_by_id(pid)
+    if not data:
+        return False, 'Proposal not found.'
     prop, ver = data['proposal'], data['version']
     problems = models.validate_for_send(data)
     if problems:
-        return _preview_render(ctx, pid, status_code=400,
-                               error='Fix the items below before sending.')
-    subject = (request.form.get('subject') or '').strip() \
-        or f'Quote #{prop["number"]} from {config.COMPANY["name"]}'
-    message = (request.form.get('message') or '').strip()
+        msgs = '; '.join(pr.get('message', str(pr)) for pr in problems)
+        return False, 'Fix before sending: ' + msgs[:300]
+    subject = (subject or '').strip() or f'Quote #{prop["number"]} from {config.COMPANY["name"]}'
+    message = (message or '').strip()
     link = f'{config.BASE_URL}/p/{prop["public_token"]}'
     totals = models.compute_totals(data['items'], overall_discount_pct=models.odp(data['proposal']))
     schedule = models.schedule_for(ver['id'], totals['total'])
@@ -1056,33 +1373,37 @@ def builder_send(pid):
         # file the PDF + materials note on the job first — the messaging API
         # can only attach files that already exist as job attachments
         att_uuid = _file_quote_on_job(api, data, totals, schedule)
+        _et = models.email_template()
+        email_heading = models.resolve_merge_tags(_et['heading'], _email_ctx(prop, totals))
+        # SM8 swaps this token for the sending staff member's email signature
+        sig = '<platform-user-signature />' if staff_uuid else ''
         html_body = render_template('email_quote.html', p=prop, link=link,
                                     message=message, totals=totals,
+                                    heading=email_heading, signature=sig,
                                     company=config.COMPANY,
+                                    company_logo=f'{config.BASE_URL}/static/logo.png',
                                     attached=bool(att_uuid))
         money_bit = (f' (£{totals["total"]:.2f} inc VAT)'
                      if prop.get('price_display') != 'hidden' else '')
         text_body = ((message + '\n\n') if message else '') + \
             (f'View and accept your quote #{prop["number"]}{money_bit} here:\n{link}\n'
              + ('\nA PDF copy of the quote is attached.\n' if att_uuid else '')
-             + f'\n{config.COMPANY["name"]} · {config.COMPANY["phone"]}')
+             + (f'\n{sig}' if sig else f'\n{config.COMPANY["name"]} · {config.COMPANY["phone"]}'))
         if att_uuid:
             api.send_email_with_attachment(
                 to=prop['customer_email'], subject=subject,
                 attachment_uuids=[att_uuid],
-                html_body=html_body, text_body=text_body,
+                html_body=html_body, text_body=text_body, staff_uuid=staff_uuid,
                 reply_to=config.COMPANY['from_email'],
                 related_job_uuid=prop['sm8_job_uuid'])
         else:
             api.send_email(to=prop['customer_email'], subject=subject,
-                           html_body=html_body, text_body=text_body,
+                           html_body=html_body, text_body=text_body, staff_uuid=staff_uuid,
                            reply_to=config.COMPANY['from_email'],
                            related_job_uuid=prop['sm8_job_uuid'])
     except Exception as e:
-        models.record_event(prop['id'], ver['id'], 'send_error',
-                            detail=str(e)[:300])
-        return _preview_render(ctx, pid, status_code=502,
-                               error=f'The email failed to send: {e}')
+        models.record_event(prop['id'], ver['id'], 'send_error', detail=str(e)[:300])
+        return False, f'The email failed to send: {e}'
     # tie into the Gmail admin trail: best-effort copy to the office inbox
     # (a second explicit send — SM8's cc drops intermittently)
     admin_copied = False
@@ -1091,7 +1412,7 @@ def builder_send(pid):
             copy_kw = dict(
                 to=config.ADMIN_COPY_EMAIL,
                 subject=f'[Quote copy] {subject} → {prop["customer_email"]}',
-                html_body=html_body, text_body=text_body,
+                html_body=html_body, text_body=text_body, staff_uuid=staff_uuid,
                 related_job_uuid=prop['sm8_job_uuid'])
             if att_uuid:
                 api.send_email_with_attachment(attachment_uuids=[att_uuid], **copy_kw)
@@ -1099,16 +1420,54 @@ def builder_send(pid):
                 api.send_email(**copy_kw)
             admin_copied = True
         except Exception as e:
-            models.record_event(prop['id'], ver['id'], 'admin_copy_failed',
-                                detail=str(e)[:300])
+            models.record_event(prop['id'], ver['id'], 'admin_copy_failed', detail=str(e)[:300])
+    # Cc: a reliable, separate copy to the cc address. SM8's inline cc field is
+    # delivered only intermittently, so (like the office copy) send an explicit
+    # second email to guarantee the cc recipient receives the quote.
+    cc = (cc or '').strip()
+    if cc:
+        try:
+            cc_kw = dict(to=cc, subject=subject, html_body=html_body,
+                         text_body=text_body, staff_uuid=staff_uuid,
+                         related_job_uuid=prop['sm8_job_uuid'])
+            if att_uuid:
+                api.send_email_with_attachment(attachment_uuids=[att_uuid], **cc_kw)
+            else:
+                api.send_email(**cc_kw)
+        except Exception as e:
+            models.record_event(prop['id'], ver['id'], 'cc_failed', detail=str(e)[:300])
     models.record_event(
         prop['id'], ver['id'], 'sent',
         detail=f'emailed to {prop["customer_email"]}'
                + (' · PDF attached + filed on job' if att_uuid
                   else ' · PDF attach failed (sent link only)')
                + (f' · copy to {config.ADMIN_COPY_EMAIL}' if admin_copied else ''))
+    _move_job_to_quote_sent(api, prop['sm8_job_uuid'])
     if prop['status'] in ('draft', 'viewed', 'declined'):
         models.mark_status(pid, 'sent')
+    # Capture-only feedback/learning loop: record the human-finalised snapshot
+    # (+ diff vs the auto-quote original) and learn material prices into the
+    # catalogue. Best-effort; never affects the send.
+    try:
+        from autoquote import feedback
+        feedback.capture_final(pid, 'sent')
+        feedback.learn_prices(pid)
+    except Exception:
+        pass
+    return True, None
+
+
+@app.post('/sm8/addon/send/<int:pid>')
+def builder_send(pid):
+    ctx = _require_ctx()
+    _apply_send_panel_fields(pid)
+    subject = (request.form.get('subject') or '').strip()
+    message = (request.form.get('message') or '').strip()
+    cc = (request.form.get('cc') or '').strip()
+    ok, err = _send_proposal(pid, ctx.get('staff_uuid'), subject=subject, message=message, cc=cc)
+    if not ok:
+        code = 400 if (err or '').startswith('Fix the items') else 502
+        return _preview_render(ctx, pid, status_code=code, error=err)
     return _preview_render(ctx, pid, sent_now=True)
 
 
@@ -1157,6 +1516,38 @@ def addon_proposal_copy():
     return redirect(_builder_url(new_pid))
 
 
+@app.post('/sm8/addon/proposal/copy-to-job')
+def addon_proposal_copy_to_job():
+    """Copy a quote onto ANOTHER job — the operator types the target job number."""
+    ctx = _require_ctx()
+    pid = int(request.form['proposal_id'])
+    target = (request.form.get('target_job') or '').strip()
+    if not target:
+        # blank job # → duplicate onto THIS job (Quotient 'copy to new quote')
+        new_pid = models.duplicate_proposal(pid)
+        if not new_pid:
+            abort(404)
+        return redirect(_builder_url(new_pid))
+    job = _resolve_job(ctx)
+    api = sm8_writeback.client()
+    jobs = api.list_jobs_by_number(target)
+    if not jobs:
+        return _addon_render(ctx, job, error=f'No job #{target} found in ServiceM8.'), 404
+    j = jobs[0]
+    cust, email = '', ''
+    try:
+        cust = (api.get_company(j.get('company_uuid', '')) or {}).get('name', '') or ''
+        email = api.get_primary_contact_email(j.get('company_uuid', '')) or ''
+    except Exception:
+        pass
+    to_job = {'uuid': j['uuid'], 'number': str(j.get('generated_job_id') or target),
+              'customer_name': cust, 'customer_email': email}
+    new_pid = models.duplicate_proposal(pid, to_job=to_job)
+    if not new_pid:
+        abort(404)
+    return redirect(_builder_url(new_pid))
+
+
 @app.post('/sm8/addon/mark-sent/<int:pid>')
 def builder_mark_sent(pid):
     ctx = _require_ctx()
@@ -1169,6 +1560,7 @@ def builder_mark_sent(pid):
         totals = models.compute_totals(data['items'], overall_discount_pct=models.odp(data['proposal']))
         schedule = models.schedule_for(ver['id'], totals['total'])
         att_uuid = _file_quote_on_job(api, data, totals, schedule)
+        _move_job_to_quote_sent(api, prop['sm8_job_uuid'])
     except Exception as e:
         models.record_event(prop['id'], ver['id'], 'writeback_error',
                             detail=str(e)[:300])
@@ -1206,6 +1598,21 @@ def builder_section_rename():
     pid = int(request.form['proposal_id'])
     models.rename_section(pid, request.form.get('old') or None,
                           (request.form.get('name') or '').strip() or None)
+    return _saved(pid)
+
+
+@app.post('/sm8/addon/section/meta')
+def builder_section_meta():
+    """Save a section's customer-facing description and/or its 'combine into one
+    line' toggle. Posted by the builder section header (autosaves)."""
+    _require_ctx()
+    pid = int(request.form['proposal_id'])
+    desc = request.form.get('description')
+    bundle = None
+    if 'bundle' in request.form or request.form.get('bundle_present') == '1':
+        bundle = (request.form.get('bundle') == 'on')
+    models.set_section_meta(pid, request.form.get('section') or None,
+                            description=desc, bundle=bundle)
     return _saved(pid)
 
 
@@ -1324,6 +1731,12 @@ def addon_template_save():
     return _preview_render(ctx, pid, tpl_saved=tpl['name'])
 
 
+@app.get('/sm8/addon/org/settings')
+def org_settings_page():
+    _require_ctx()
+    return render_template('org_settings.html', carry=_org_carry())
+
+
 @app.get('/sm8/addon/org/templates')
 def org_templates_page():
     _require_ctx()
@@ -1331,6 +1744,236 @@ def org_templates_page():
                            expiry_days=models.default_expiry_days(),
                            schedules=models.list_schedule_templates(),
                            company=config.COMPANY, carry=_org_carry())
+
+
+@app.get('/sm8/addon/org/email')
+def org_email_page():
+    _require_ctx()
+    return render_template('org_email.html', et=models.email_template(),
+                           company=config.COMPANY, carry=_org_carry(),
+                           saved=(request.args.get('saved') == '1'))
+
+
+@app.post('/sm8/addon/org/email')
+def org_email_save():
+    _require_ctx()
+    models.set_email_template({
+        'subject': (request.form.get('subject') or '').strip() or models.EMAIL_TPL_DEFAULTS['email_subject'],
+        'heading': (request.form.get('heading') or '').strip() or models.EMAIL_TPL_DEFAULTS['email_heading'],
+        'message': request.form.get('message'),
+    })
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    q['saved'] = '1'
+    return redirect('/sm8/addon/org/email?' + urlencode(q))
+
+
+@app.post('/sm8/addon/org/email/reset')
+def org_email_reset():
+    _require_ctx()
+    for k, v in models.EMAIL_TPL_DEFAULTS.items():
+        models.set_org_setting(k, v)
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    return redirect('/sm8/addon/org/email' + (('?' + urlencode(q)) if q else ''))
+
+
+def _aq_num(v):
+    v = (v or '').strip()
+    if v == '':
+        return None
+    try:
+        from decimal import Decimal as _D
+        return _D(v)
+    except Exception:
+        return None
+
+
+@app.get('/sm8/addon/org/autoquote')
+def org_autoquote_page():
+    _require_ctx()
+    import autoquote_settings as aq
+    g = aq.get_global()
+    tpls = []
+    for t in models.list_org_templates():
+        row = aq.get_for_template(t['id']) or {}
+        tpls.append({'id': t['id'], 'name': t['name'],
+                     'enabled': row.get('enabled') is True,
+                     'level': row.get('automation_level') or '',
+                     'margin': row.get('parts_margin_pct')})
+    import autoquote_triggers as atr
+    tname = {t['id']: t['name'] for t in models.list_org_templates()}
+    triggers = []
+    for tr in atr.list_triggers():
+        triggers.append({'id': tr['id'], 'name': tr['name'], 'enabled': tr['enabled'],
+                         'priority': tr['priority'], 'when': atr.describe(tr),
+                         'template_name': tname.get(tr.get('template_id'), 'Repair (default)'),
+                         'level': tr.get('automation_level') or '(template default)'})
+    return render_template('org_autoquote.html', g=g, tpls=tpls, triggers=triggers,
+                           suppliers=supplierlib.list_suppliers(active_only=False),
+                           rfq_templates=SUPPLIER_TEMPLATES,
+                           company=config.COMPANY, carry=_org_carry(),
+                           saved=(request.args.get('saved') == '1'))
+
+
+@app.post('/sm8/addon/org/autoquote/global')
+def org_autoquote_global():
+    _require_ctx()
+    import autoquote_settings as aq
+    f = request.form
+    aq.save(0, {
+        'enabled': f.get('enabled') == 'on',
+        'automation_level': f.get('automation_level') or 'draft',
+        'parts_margin_pct': _aq_num(f.get('parts_margin_pct')),
+        'trust_websearch': f.get('trust_websearch') == 'on',
+        'add_parts_to_db': f.get('add_parts_to_db') == 'on',
+        'new_wo_on_completed': f.get('new_wo_on_completed') == 'on',
+        'notify_admin': f.get('notify_admin') == 'on',
+        'rfq_supplier_id': int(f['rfq_supplier_id']) if (f.get('rfq_supplier_id') or '').isdigit() else None,
+        'rfq_email_template': f.get('rfq_email_template') or 'price',
+        'valid_until_days': int(f['valid_until_days']) if (f.get('valid_until_days') or '').isdigit() else 30,
+        'trigger_flags': ','.join(f.getlist('trigger_flags')),
+    })
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    q['saved'] = '1'
+    return redirect('/sm8/addon/org/autoquote?' + urlencode(q))
+
+
+@app.post('/sm8/addon/org/autoquote/template')
+def org_autoquote_template():
+    _require_ctx()
+    import autoquote_settings as aq
+    f = request.form
+    aq.save(int(f['template_id']), {
+        'enabled': f.get('enabled') == 'on',
+        'automation_level': (f.get('automation_level') or None),
+        'parts_margin_pct': _aq_num(f.get('parts_margin_pct')),
+    })
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    q['saved'] = '1'
+    return redirect('/sm8/addon/org/autoquote?' + urlencode(q))
+
+
+@app.get('/sm8/addon/org/autoquote/trigger/<int:tid>')
+def org_autoquote_trigger_edit(tid):
+    _require_ctx()
+    import autoquote_triggers as atr
+    import autoquote_forms as aqf
+    t = atr.get_trigger(tid) if tid else None
+    cond_pairs = []
+    if t:
+        import json as _json
+        _c = t.get('conditions')
+        if isinstance(_c, str):
+            try:
+                _c = _json.loads(_c or '[]')
+            except Exception:
+                _c = []
+        cond_pairs = [{'field': c.get('field', ''), 'value': c.get('value', '')}
+                      for c in (_c or [])]
+    return render_template('org_autoquote_trigger.html', t=(t or {}), tid=tid,
+                           cond_text=(atr.conditions_to_text(t['conditions']) if t else ''),
+                           cond_pairs=cond_pairs,
+                           templates=models.list_org_templates(),
+                           forms=aqf.list_forms(),
+                           company=config.COMPANY, carry=_org_carry())
+
+
+@app.get('/sm8/addon/org/autoquote/form-fields')
+def org_autoquote_form_fields():
+    """JSON: fields (+ value suggestions) for a form, for the trigger editor's
+    dynamic dropdowns. Auth via the same signed context as its sibling routes."""
+    _require_ctx()
+    import autoquote_forms as aqf
+    form_uuid = (request.args.get('form_uuid') or '').strip()
+    return jsonify({'fields': aqf.form_fields(form_uuid)})
+
+
+@app.get('/sm8/addon/org/autoquote/refresh-forms')
+def org_autoquote_refresh_forms():
+    """Clear the cached SM8 forms/fields so a newly added form or field shows
+    immediately. The ~5-min auto-refresh still runs the rest of the time."""
+    _require_ctx()
+    import autoquote_forms as aqf
+    aqf.clear_cache()
+    ref = request.referrer or ''
+    if '/sm8/addon/' in ref:
+        return redirect(ref)
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    return redirect('/sm8/addon/org/autoquote?' + urlencode(q))
+
+
+@app.post('/sm8/addon/org/autoquote/trigger/save')
+def org_autoquote_trigger_save():
+    _require_ctx()
+    import autoquote_triggers as atr
+    f = request.form
+    fields = {
+        'name': (f.get('name') or 'Trigger').strip(),
+        'enabled': f.get('enabled') == 'on',
+        'priority': int(f['priority']) if (f.get('priority') or '').lstrip('-').isdigit() else 100,
+        'form_uuid': (f.get('form_uuid') or '').strip() or None,
+        'conditions': atr.parse_conditions_text(f.get('conditions')),
+        'match_category': (f.get('match_category') or '').strip() or None,
+        'match_status': (f.get('match_status') or '').strip() or None,
+        'template_id': int(f['template_id']) if (f.get('template_id') or '').isdigit() else None,
+        'automation_level': (f.get('automation_level') or '').strip() or None,
+    }
+    tid = int(f['tid']) if (f.get('tid') or '').isdigit() and int(f['tid']) > 0 else None
+    atr.save_trigger(fields, tid)
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    q['saved'] = '1'
+    return redirect('/sm8/addon/org/autoquote?' + urlencode(q))
+
+
+@app.post('/sm8/addon/org/autoquote/trigger/delete')
+def org_autoquote_trigger_delete():
+    _require_ctx()
+    import autoquote_triggers as atr
+    if (request.form.get('tid') or '').isdigit():
+        atr.delete_trigger(int(request.form['tid']))
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    q['saved'] = '1'
+    return redirect('/sm8/addon/org/autoquote?' + urlencode(q))
+
+
+@app.get('/sm8/addon/org/terms')
+def org_terms_page():
+    _require_ctx()
+    return render_template('org_terms.html', blocks=models.standard_terms(),
+                           files_by_block=models.terms_files_by_block(None),
+                           template_id='',
+                           company=config.COMPANY, carry=_org_carry(),
+                           saved=(request.args.get('saved') == '1'))
+
+
+@app.post('/sm8/addon/org/terms')
+def org_terms_save():
+    _require_ctx()
+    ids = request.form.getlist('block_id')
+    heads = request.form.getlist('heading')
+    bodies = request.form.getlist('body')
+    blocks = [{'id': i, 'heading': h, 'body': b}
+              for i, h, b in zip(ids, heads, bodies)]
+    models.set_standard_terms(blocks)
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    q['saved'] = '1'
+    return redirect('/sm8/addon/org/terms?' + urlencode(q))
+
+
+@app.post('/sm8/addon/org/terms/reset')
+def org_terms_reset():
+    _require_ctx()
+    models.set_org_setting('standard_terms', '')
+    from urllib.parse import urlencode
+    q = {k: v for k, v in _org_carry().items() if v}
+    return redirect('/sm8/addon/org/terms' + (('?' + urlencode(q)) if q else ''))
 
 
 @app.post('/sm8/addon/org/templates/schedule')
@@ -1542,6 +2185,168 @@ def builder_component_swap():
     return _saved(pid)
 
 
+
+
+# ---------------------------------------------------------------------------
+# Materials editor — a standalone page (reached from the builder) to edit the
+# proposal's MATERIALS / supplier order list. Pack components are editable
+# here. Pricing rule: a LINE carries the price; a COMPONENT does not. So
+# editing a line's qty/price (or adding/removing a line) changes the customer
+# quote total, while editing a component only changes the materials/order list.
+# ---------------------------------------------------------------------------
+
+# Lines in these sections are never materials to order (they're labour/admin).
+_MATERIALS_SKIP_SECTIONS = {'Labour'}
+
+
+def _is_material_line(it, section_heading):
+    """A priced line that belongs on the materials/order editor: any non-text,
+    non-labour 'price' line. Pack lines (with components) always qualify. We
+    deliberately include heat-pump sections (Hot Water / Underfloor Heating /
+    Radiators) that materials.MATERIAL_SECTIONS omits."""
+    if it.get('item_type') != 'price':
+        return False
+    if (section_heading or '') in _MATERIALS_SKIP_SECTIONS:
+        return False
+    if materials._is_labour(it):
+        return False
+    return True
+
+
+def _materials_groups(data):
+    """[{heading, lines}] — pricing sections that contain at least one material
+    line, in builder order, each line carrying its components."""
+    groups = []
+    for sec in data.get('sections', []):
+        if sec.get('kind') == 'text':
+            continue
+        lines = [it for it in (sec.get('items') or [])
+                 if _is_material_line(it, sec.get('heading'))]
+        if lines:
+            groups.append({'heading': sec.get('heading') or '', 'lines': lines})
+    return groups
+
+
+def _materials_url(pid):
+    """Redirect back to the materials editor, carrying the SM8 ctx params."""
+    from urllib.parse import urlencode
+    q = {k: v for k, v in {'s': request.form.get('s'), 'job': request.form.get('job'),
+                           'job_uuid': request.form.get('job_uuid')}.items() if v}
+    return f'/sm8/addon/materials/{pid}' + (('?' + urlencode(q)) if q else '')
+
+
+@app.get('/sm8/addon/materials/<int:pid>')
+def materials_edit(pid):
+    """The materials/order editor for one proposal (opened from the builder)."""
+    _require_ctx()
+    data = models.get_by_id(pid)
+    if not data:
+        abort(404)
+    carry = {'s': request.values.get('s', ''),
+             'job': request.values.get('job', ''),
+             'job_uuid': request.values.get('job_uuid', '')}
+    return render_template('org_materials_edit.html',
+                           p=data['proposal'], v=data['version'],
+                           groups=_materials_groups(data),
+                           locked=data['version']['is_locked'],
+                           base_url=config.BASE_URL, carry=carry)
+
+
+# ---- component edits (order list only — do NOT change the quote price) -----
+
+@app.post('/sm8/addon/materials/component/qty')
+def materials_component_qty():
+    _require_ctx()
+    pid = int(request.form['proposal_id'])
+    models.set_component_qty(int(request.form['component_id']),
+                             request.form.get('qty') or 0)
+    return redirect(_materials_url(pid))
+
+
+@app.post('/sm8/addon/materials/component/delete')
+def materials_component_delete():
+    _require_ctx()
+    pid = int(request.form['proposal_id'])
+    models.delete_component(int(request.form['component_id']))
+    return redirect(_materials_url(pid))
+
+
+@app.post('/sm8/addon/materials/component/add')
+def materials_component_add():
+    _require_ctx()
+    pid = int(request.form['proposal_id'])
+    models.add_component(int(request.form['item_id']),
+                         request.form.get('heading') or '',
+                         qty=request.form.get('qty') or 1,
+                         part_number=request.form.get('part_number') or None)
+    return redirect(_materials_url(pid))
+
+
+@app.post('/sm8/addon/materials/reprice')
+def materials_reprice():
+    _require_ctx()
+    pid = int(request.form['proposal_id'])
+    res = models.reprice_pack(int(request.form['item_id']))
+    if res.get('ok'):
+        msg = f"Repriced pack to £{res['new_price']:.2f} from its components."
+    elif res.get('reason') == 'unpriced':
+        u = res['unpriced']
+        msg = (f"Couldn't reprice: {len(u)} part(s) not in your catalogue "
+               f"({', '.join(u[:3])}{'…' if len(u) > 3 else ''}). Price them in the catalogue, "
+               f"then reprice (would be £{res['would_be']:.2f}). Pack price left unchanged.")
+    else:
+        msg = 'Could not reprice this pack.'
+    from urllib.parse import quote
+    return redirect(_materials_url(pid) + '&msg=' + quote(msg))
+
+
+# ---- line edits (these DO change the quote total) — reuse models.* item ops,
+#      but redirect back to the materials page instead of the builder ---------
+
+@app.post('/sm8/addon/materials/line/update')
+def materials_line_update():
+    _require_ctx()
+    item_id = int(request.form['item_id'])
+    pid = int(request.form.get('proposal_id') or 0) or models.item_proposal_id(item_id)
+    fields = {}
+    if 'qty' in request.form:
+        fields['qty'] = request.form.get('qty') or 1
+    if 'unit_price' in request.form:
+        fields['unit_price'] = request.form.get('unit_price') or 0
+    if 'heading' in request.form:
+        fields['heading'] = request.form.get('heading') or ''
+    if 'item_code' in request.form:
+        fields['item_code'] = request.form.get('item_code') or None
+    if fields:
+        models.update_item(item_id, fields)
+    return redirect(_materials_url(pid))
+
+
+@app.post('/sm8/addon/materials/line/add')
+def materials_line_add():
+    _require_ctx()
+    pid = int(request.form['proposal_id'])
+    models.add_item(pid, {
+        'section': request.form.get('section') or None,
+        'item_type': 'price',
+        'heading': request.form.get('heading') or '',
+        'item_code': request.form.get('item_code') or None,
+        'qty': request.form.get('qty') or 1,
+        'unit_price': request.form.get('unit_price') or 0,
+        'vat_rate': 20,
+    })
+    return redirect(_materials_url(pid))
+
+
+@app.post('/sm8/addon/materials/line/delete')
+def materials_line_delete():
+    _require_ctx()
+    item_id = int(request.form['item_id'])
+    pid = int(request.form.get('proposal_id') or 0) or models.item_proposal_id(item_id)
+    models.delete_item(item_id)
+    return redirect(_materials_url(pid))
+
+
 # ---- org settings: material packs (the pack builder) ----------------------
 
 def _packs_url(path=''):
@@ -1696,13 +2501,27 @@ def org_pack_member_move():
 
 # ---- Stripe deposit collection (gated on PROPOSALS_STRIPE_SECRET_KEY) -------
 # Self-contained Blueprint in deposit_routes.py; inert until the Stripe key
-# is set in /etc/proposals.env. See INSTALL.md.
+# is set in /etc/shs-proposals.env. See DEPOSITS_STRIPE.md.
 import deposit_routes  # noqa: E402
 deposit_routes.register(app)
 
+import template_admin_routes  # noqa: E402
+template_admin_routes.register(app)
+
+import priceitems_routes  # noqa: E402
+priceitems_routes.register(app)
+
+import terms_files_routes  # noqa: E402
+terms_files_routes.register(app)
+
+import mobile_edit  # noqa: E402
+app.register_blueprint(mobile_edit.bp)
+import mobile_dash  # noqa: E402
+app.register_blueprint(mobile_dash.bp)
+
 
 # ---- supplier materials: price-request / order emails ---------------------
-# The four ServiceM8 "Materials" email templates on your ServiceM8 account. We fetch
+# The four ServiceM8 "Materials" email templates on the SHS account. We fetch
 # the chosen template, substitute {vendor.name}, append the live materials
 # table, and send via the Messaging API (job-linked so {job.*} tokens render
 # and the email is filed on the job diary).
@@ -1761,7 +2580,7 @@ def supplier_send(pid):
         inject = (f'<p>{_html.escape(note)}</p>' if note else '') \
             + f'<p><b>Materials — Quote #{prop["number"]}{_html.escape(title_bit)}:</b></p>' \
             + materials.to_html(rows) \
-            + (f'<p style="color:#888;font-size:12px">Quote #{prop["number"]} · '
+            + (f'<p style="color:#888;font-size:12px">SHS Quote #{prop["number"]} · '
                f'job #{prop["sm8_job_number"]}</p>')
         body = body + inject
         api.send_email(to=sup['email'].strip(), subject=subject, html_body=body,

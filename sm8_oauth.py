@@ -4,7 +4,7 @@ ServiceM8 requires a self-hosted ("Web Service") add-on to have an Activation UR
 that begins an OAuth flow — it won't let you leave it blank (the blank/serverless
 option only applies to ServiceM8-hosted functions, which we are not). We don't
 actually use the resulting token for data: job/customer reads and the accept
-write-back all go through your ServiceM8 private-app API key. But ServiceM8 needs
+write-back all go through the existing SHS private-app API key. But ServiceM8 needs
 the OAuth handshake to complete for the add-on to activate on the account, so we run
 the minimal Authorization-Code flow:
 

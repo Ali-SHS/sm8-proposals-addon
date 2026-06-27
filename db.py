@@ -1,5 +1,4 @@
 """Database layer — psycopg2 connection + small helpers (dict rows)."""
-import os
 import contextlib
 import psycopg2
 import psycopg2.extras
@@ -36,7 +35,7 @@ def cursor(conn=None):
 
 
 def init_schema():
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'schema.sql')) as f:
+    with open('/opt/shs/proposals/schema.sql') as f:
         sql = f.read()
     with get_conn() as c, c.cursor() as cur:
         cur.execute(sql)

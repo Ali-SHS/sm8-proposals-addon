@@ -48,7 +48,7 @@
       </div>
       <p class="schednote">Each card payment is receipted above. Your full VAT invoice is issued on
         completion and shows every payment netted off. Prefer bank transfer? Pay
-        {{ company.legal_name or company.name }} · Sort Code 30-94-55 · Account Number 31351762,
+        {{ company.legal_name or company.name }} · Sort Code {{ company.sort_code }} · Account Number {{ company.account_number }},
         quoting Quote #{{ p.number }}.</p>
     </div>
     <div class="actions" style="text-align:center;padding:6px 36px 26px">

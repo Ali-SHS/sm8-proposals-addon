@@ -13,13 +13,13 @@ endpoint"). What IS fully API-supported is writing a `jobpayment` record onto th
 So we collect the deposit with Stripe Checkout (use the SAME Stripe account that
 powers ServiceM8 Pay, so funds land in one balance / one payout stream) and then
 record a `jobpayment` on the main ServiceM8 job. ServiceM8 syncs that to Xero. The
-result we want: ONE job number (no `1234A` sub-job), the deposit recorded and
+result Ali wanted: ONE job number (no `1234A` sub-job), the deposit recorded and
 reconciled in ServiceM8, then approved through to Xero.
 
 SAFETY
 ------
 Everything here is inert until PROPOSALS_STRIPE_SECRET_KEY is set in
-/etc/proposals.env. `enabled()` is False without it, the customer never sees a
+/etc/shs-proposals.env. `enabled()` is False without it, the customer never sees a
 pay button, and the existing bank-transfer note on the quote is unchanged. Deploying
 this code changes nothing live until you add the key.
 
@@ -368,7 +368,7 @@ def record_payment_if_needed(session):
             rb = schedule_pay.receipt_pdf(pid, 'deposit', md.get('token'))
             if rb and job_uuid:
                 sm8_writeback.upload_pdf(sm8_writeback.client(), job_uuid, rb,
-                                         f'Receipt-{qnum}-Deposit.pdf')
+                                         f'SHS-Receipt-{qnum}-Deposit.pdf')
         except Exception:
             pass
     return 'recorded'

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Proposals — LIVE functional regression suite.
+"""SHS Proposals — LIVE functional regression suite.
 
 Runs against the real app + database on the server (not collected by pytest:
 it needs Postgres and creates scratch rows). All ServiceM8 / email side
 effects are stubbed — NOTHING external is sent — and every proposal,
 template, file and setting this suite creates is removed afterwards.
 
-Usage (on the VPS):  cd <your-app-dir> && ./venv/bin/python tests/live_suite.py
+Usage (on the VPS):  cd /opt/shs/proposals && ./venv/bin/python tests/live_suite.py
 """
 import datetime
 import io

@@ -1,0 +1,26 @@
+/* SHS settings pages — shared mobile polish.
+   Linked after each page's own <style>, so equal-specificity rules here win.
+   Mobile-only (<=680px): desktop layout is untouched. */
+@media (max-width:680px){
+  /* iPhones zoom in when a focused field is smaller than 16px — bump them all */
+  input, select, textarea { font-size:16px !important; }
+
+  /* page + cards breathe a little more */
+  .wrap { padding:12px !important; }
+  .card { padding:14px !important; border-radius:14px; }
+
+  /* sticky header: let it wrap instead of crushing, calmer title */
+  .shell { flex-wrap:wrap; row-gap:8px; padding:10px 12px; }
+  .shell h1 { font-size:15px; }
+
+  /* finger-sized tap targets */
+  .btn { min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+  .iconbtn { width:38px !important; height:38px !important; font-size:16px !important; }
+
+  /* tab rows scroll sideways instead of squashing */
+  .tabs { overflow-x:auto; -webkit-overflow-scrolling:touch; white-space:nowrap; }
+  .tabs a { display:inline-block; }
+
+  /* wide data tables scroll within the card instead of forcing the page wide */
+  .wrap table { display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+}

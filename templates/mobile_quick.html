@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quote #{{ p.number }} — quick edit</title>
+<style>
+  :root { --green:#2e9e5b; --ink:#1d2430; --muted:#6b7480; --line:#e4e8ee; --bg:#f6f8fa; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         color:var(--ink); background:var(--bg); padding-bottom:96px; }
+  header { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line);
+           padding:12px 16px calc(12px + env(safe-area-inset-top)); }
+  .h-row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  h1 { font-size:17px; margin:0; }
+  .cust { color:var(--muted); font-size:13px; margin-top:2px; }
+  .total { font-size:20px; font-weight:700; white-space:nowrap; }
+  .total small { font-weight:500; color:var(--muted); font-size:12px; display:block; text-align:right; }
+  main { padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+             margin:0 0 10px; }
+  .line { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  .line:first-of-type { border-top:0; }
+  .line .name { flex:1; min-width:0; }
+  .line .name input { width:100%; border:0; font-size:15px; font-weight:600; color:var(--ink);
+                      background:transparent; padding:2px 0; }
+  .qty { width:46px; }
+  .price { width:104px; }
+  .field { display:flex; align-items:center; border:1px solid var(--line); border-radius:8px;
+           padding:6px 8px; background:#fff; }
+  .field .pfx { color:var(--muted); font-size:14px; padding-right:2px; }
+  .field input { width:100%; border:0; outline:0; font-size:15px; text-align:right; background:transparent;
+                 -moz-appearance:textfield; }
+  .field input::-webkit-outer-spin-button, .field input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  label.lbl { font-size:12px; color:var(--muted); display:block; margin-bottom:4px; }
+  textarea, input.full { width:100%; border:1px solid var(--line); border-radius:8px; padding:10px;
+                         font:inherit; resize:vertical; }
+  textarea { min-height:84px; }
+  .send-bar { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+              background:#fff; border-top:1px solid var(--line); }
+  .btn { display:block; width:100%; border:0; border-radius:12px; padding:16px; font-size:17px; font-weight:700;
+         color:#fff; background:var(--green); }
+  .btn:disabled { opacity:.5; }
+  .saved { color:var(--green); font-size:12px; height:14px; text-align:center; margin-top:6px; }
+  .note { color:var(--muted); font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body data-pid="{{ p.id }}">
+<header>
+  <div class="h-row">
+    <div>
+      <h1>Quote #{{ p.number }}</h1>
+      <div class="cust">{{ p.customer_name or 'Customer' }}</div>
+    </div>
+    <div class="total"><span id="total">{{ totals.total }}</span><small>inc VAT</small></div>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Send to</h2>
+    <input class="full" id="to_email" type="email" inputmode="email" autocapitalize="off"
+           value="{{ p.customer_email or '' }}" placeholder="customer@email.com">
+    <div class="note">Subtotal {{ totals.subtotal }} · VAT {{ totals.vat }}</div>
+  </div>
+
+  <div class="card">
+    <h2>Lines &amp; prices</h2>
+    {% for it in lines %}
+    <div class="line" data-id="{{ it.id }}">
+      <div class="name"><input type="text" class="hd" value="{{ it.heading or '' }}" placeholder="Item"></div>
+      <div class="field qty"><input type="number" class="q" step="1" min="0" inputmode="numeric"
+           value="{{ '%g'|format(it.qty|float) }}"></div>
+      <div class="field price"><span class="pfx">£</span><input type="number" class="up" step="0.01" min="0"
+           inputmode="decimal" value="{{ '%.2f'|format(it.unit_price|float) }}"></div>
+    </div>
+    {% else %}
+    <div class="note">No editable price lines.</div>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>Scope of works</h2>
+    <textarea id="scope" placeholder="What the customer is being quoted for…">{{ scope }}</textarea>
+  </div>
+
+  <div class="card">
+    <h2>Message to customer (optional)</h2>
+    <textarea id="message" placeholder="Add a short note that goes in the email…"></textarea>
+  </div>
+</main>
+
+<div class="send-bar">
+  <button class="btn" id="sendBtn">Send to customer</button>
+  <div class="saved" id="status"></div>
+</div>
+
+<script>
+const PID = document.body.dataset.pid;
+const $ = s => document.querySelector(s);
+const flash = (m, ok=true) => { const e=$('#status'); e.textContent=m; e.style.color = ok ? 'var(--green)' : '#c0392b'; };
+
+async function post(url, data) {
+  const body = new URLSearchParams(data);
+  const r = await fetch(url, {method:'POST', body, headers:{'X-Requested-With':'fetch'}});
+  if (!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+function debounce(fn, ms=600){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), ms); }; }
+
+// line edits → autosave, refresh total
+function saveLine(row){
+  const id = row.dataset.id;
+  const data = { unit_price: row.querySelector('.up').value,
+                 qty: row.querySelector('.q').value,
+                 heading: row.querySelector('.hd').value };
+  post(`/m/q/${PID}/line/${id}`, data)
+    .then(j => { if (j.total) $('#total').textContent = j.total; flash('Saved'); })
+    .catch(() => flash('Save failed', false));
+}
+document.querySelectorAll('.line').forEach(row => {
+  row.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('change', () => saveLine(row));
+  });
+});
+
+// scope + message + to
+const saveScope = debounce(() => post(`/m/q/${PID}/scope`, {scope:$('#scope').value})
+  .then(()=>flash('Saved')).catch(()=>flash('Save failed', false)));
+$('#scope').addEventListener('input', saveScope);
+$('#to_email').addEventListener('change', () => post(`/m/q/${PID}/to`, {to_email:$('#to_email').value})
+  .then(()=>flash('Saved')).catch(()=>flash('Save failed', false)));
+
+// send
+$('#sendBtn').addEventListener('click', async () => {
+  const btn = $('#sendBtn');
+  if (!confirm('Send this quote to the customer now?')) return;
+  btn.disabled = true; flash('Sending…');
+  try {
+    const j = await post(`/m/q/${PID}/send`, {message:$('#message').value});
+    if (j.ok) { flash('Sent ✓'); btn.textContent = 'Sent ✓'; }
+    else { flash(j.error || 'Could not send', false); btn.disabled = false; }
+  } catch(e) { flash('Could not send', false); btn.disabled = false; }
+});
+</script>
+</body>
+</html>

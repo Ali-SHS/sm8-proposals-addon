@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Edit price item — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
+   padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .btn.danger{background:#fff;border:1px solid #e7a5a5;color:var(--red)}
+ .btn.danger.armed{background:#e02b20;border-color:#e02b20;color:#fff}
+ .tabs{display:flex;gap:4px;border-bottom:1px solid #d7dde5;background:#e7ebf0;padding:0 18px}
+ .tabs a{padding:10px 16px;font-size:13.5px;font-weight:700;text-decoration:none;color:var(--muted);
+   border-bottom:3px solid transparent;margin-bottom:-1px}
+ .tabs a.active{color:var(--accent);border-bottom-color:var(--accent)}
+ .tabs a.disabled{color:#aab3bf;cursor:default}
+ .wrap{max-width:760px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+ h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 10px}
+ input,select{padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:#fff;font-family:inherit}
+ input[readonly]{background:#f4f6f9;color:var(--muted)}
+ label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+ .titlerow input{width:100%;font-size:20px;font-weight:700;padding:10px 12px;border:none;border-bottom:1px solid var(--line)}
+ .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+ .grid .full{grid-column:1/-1}
+ .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+ .nums input{width:100%}
+ .saved{font-size:12.5px;color:#8a94a2}
+ .saved.busy{color:#b26a00}.saved.err{color:var(--red)}.saved.ok{color:var(--brand)}
+ .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ .meta{color:var(--muted);font-size:12.5px}
+ .used{display:inline-block;background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;
+   font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 11px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+{% set cq = '?s=' ~ carry.s ~ '&job=' ~ carry.job ~ '&job_uuid=' ~ carry.job_uuid %}
+
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <a class="btn ghost" href="/sm8/addon/org/price-items{{ cq }}">← All price items</a>
+    {% if not item.active %}<span class="used" style="background:#fde8e8;border-color:#f3c0c0;color:var(--red)">Archived</span>{% endif %}
+  </div>
+  <span class="saved" id="savedInd">All changes saved</span>
+</header>
+
+<nav class="tabs">
+  <a href="/sm8/addon/org/templates{{ cq }}">Templates</a>
+  <a class="active" href="/sm8/addon/org/price-items{{ cq }}">Price Items</a>
+  <a href="/sm8/addon/org/text-items{{ cq }}">Text Items</a>
+</nav>
+
+<div class="wrap">
+  <div class="card">
+    <form class="titlerow" data-autosave>
+      <input name="name" value="{{ item.name }}" placeholder="Price item name" data-field="name">
+    </form>
+    <div class="meta" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+      <span class="used">Used in {{ used }} template{{ '' if used == 1 else 's' }}/quote{{ '' if used == 1 else 's' }}</span>
+      <span>Recent activity: {{ item.updated_at|ukdate or '—' }}</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Details</h2>
+    <form data-autosave>
+      <div class="grid">
+        <div><label>Item Code</label><input name="item_code" value="{{ item.item_code or '' }}" data-field="item_code" style="width:100%"></div>
+        <div><label>Account category</label><input name="account_category" value="{{ item.account_category or '' }}" placeholder="Sales" data-field="account_category" style="width:100%"></div>
+        <div class="full"><label>Description</label><input name="description" value="{{ item.description or '' }}" data-field="description" style="width:100%"></div>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Pricing</h2>
+    <form data-autosave>
+      <div class="nums">
+        <div><label>VAT</label>
+          <select name="vat_rate" data-field="vat_rate" style="width:100%">
+            {% for r in rates %}
+            <option value="{{ r.amount }}"{% if (item.vat_rate|float) == r.amount %} selected{% endif %}>{{ r.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div><label>Cost (£)</label><input id="fCost" name="cost" value="{{ item.cost|money }}" inputmode="decimal" data-field="cost"></div>
+        <div><label>% margin</label><input id="fMargin" name="default_margin_pct" value="{% if item.default_margin_pct is not none %}{{ item.default_margin_pct|qty }}{% else %}{{ default_margin }}{% endif %}" inputmode="decimal" data-field="default_margin_pct"></div>
+        <div><label>Price (£)</label><input id="fPrice" name="price" value="{{ item.price|money }}" inputmode="decimal" data-field="price"></div>
+        <div><label>Quantity</label><input id="fQty" name="default_qty" value="{% if item.default_qty is not none %}{{ item.default_qty|qty }}{% else %}1{% endif %}" inputmode="decimal" data-field="default_qty"></div>
+      </div>
+      <div style="margin-top:12px;max-width:200px">
+        <label>Total (£) — price × qty</label>
+        <input id="fTotal" value="0.00" readonly style="width:100%;font-weight:800">
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Actions</h2>
+    <div class="actions">
+      <form method="post" action="/sm8/addon/org/price-items/archive" style="margin:0">
+        {{ ctx() }}<input type="hidden" name="iid" value="{{ item.id }}">
+        <input type="hidden" name="active" value="{{ 0 if item.active else 1 }}">
+        <input type="hidden" name="back" value="editor">
+        <button class="btn ghost" type="submit">{{ 'Unarchive' if not item.active else 'Archive' }}</button>
+      </form>
+      <form method="post" action="/sm8/addon/org/price-items/copy" style="margin:0">
+        {{ ctx() }}<input type="hidden" name="iid" value="{{ item.id }}">
+        <button class="btn ghost" type="submit">⧉ Make a Copy</button>
+      </form>
+      <form method="post" action="/sm8/addon/org/price-items/delete" id="delForm" style="margin:0">
+        {{ ctx() }}<input type="hidden" name="iid" value="{{ item.id }}">
+        <button class="btn danger" type="button" id="delBtn">Delete</button>
+      </form>
+    </div>
+    <div class="meta" style="margin-top:8px">Archiving hides the item from new quotes but keeps it on existing ones. Delete is permanent.</div>
+  </div>
+</div>
+
+<script>
+const cq = "&s={{ carry.s|urlencode }}&job={{ carry.job|urlencode }}&job_uuid={{ carry.job_uuid|urlencode }}";
+const IID = {{ item.id }};
+const ind=document.getElementById('savedInd');
+function setSaved(s){if(!ind)return;ind.className='saved '+(s||'');
+  ind.textContent={busy:'Saving…',ok:'All changes saved',err:'Couldn’t save — retrying on next change'}[s||'ok'];}
+function num(v){const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n;}
+
+const fCost=document.getElementById('fCost'),fMargin=document.getElementById('fMargin'),
+      fPrice=document.getElementById('fPrice'),fQty=document.getElementById('fQty'),
+      fTotal=document.getElementById('fTotal');
+
+function recalcTotal(){fTotal.value=(num(fPrice.value)*num(fQty.value)).toFixed(2);}
+function priceFromMargin(){
+  const c=num(fCost.value),m=num(fMargin.value);
+  if(c>0 && m>0 && m<100){fPrice.value=(c/(1-m/100)).toFixed(2);}
+  recalcTotal();
+}
+recalcTotal();
+
+var seq=0;
+function saveField(field,value){
+  setSaved('busy');const n=++seq;
+  const body=new URLSearchParams();
+  body.set('iid',IID);body.set(field,value);
+  body.set('s','{{ carry.s }}');body.set('job','{{ carry.job }}');body.set('job_uuid','{{ carry.job_uuid }}');
+  fetch('/sm8/addon/org/price-items/update',{method:'POST',body,
+        headers:{'X-SHS-Ajax':'1'}})
+    .then(r=>r.ok?r.json():Promise.reject(r.status))
+    .then(j=>{if(n!==seq)return;
+      if(j&&j.ok){if(j.total)fTotal.value=j.total;}
+      setSaved('ok');})
+    .catch(()=>{if(n===seq)setSaved('err');});
+}
+
+// autosave each field on change; cost/margin recompute price, then save both
+document.querySelectorAll('[data-field]').forEach(el=>{
+  el.addEventListener('change',()=>{
+    if(el===fCost||el===fMargin){priceFromMargin();saveField('price',fPrice.value);}
+    if(el===fPrice||el===fQty){recalcTotal();}
+    saveField(el.dataset.field,el.value);
+  });
+});
+
+// delete: double-confirm (arm then native confirm)
+const delBtn=document.getElementById('delBtn'),delForm=document.getElementById('delForm');
+delBtn.addEventListener('click',()=>{
+  if(!delBtn.classList.contains('armed')){
+    delBtn.classList.add('armed');delBtn.textContent='Click again to delete';
+    setTimeout(()=>{delBtn.classList.remove('armed');delBtn.textContent='Delete';},6000);
+    return;
+  }
+  if(confirm('Permanently delete this price item? This cannot be undone.'))delForm.submit();
+  else{delBtn.classList.remove('armed');delBtn.textContent='Delete';}
+});
+</script>
+</body></html>

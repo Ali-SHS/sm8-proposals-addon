@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Text item — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ h1{font-size:17px;margin:0}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff} .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)} .btn.del{background:#fff;border:1px solid #e3b3ad;color:var(--red)}
+ .wrap{max-width:680px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+ label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:0 0 5px}
+ input,textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:8px;font-size:14.5px;font-family:inherit;color:var(--ink)}
+ textarea{min-height:200px;resize:vertical;line-height:1.6}
+ .frow{margin-bottom:16px}
+ .saved{background:#e8f5ee;border:1px solid #bfe3cd;color:#155e35;border-radius:10px;padding:11px 14px;font-weight:700;margin-bottom:14px}
+ .actions{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% set cq = '?s=' ~ carry.s ~ '&job=' ~ carry.job ~ '&job_uuid=' ~ carry.job_uuid %}
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+<header class="shell">
+  <a class="btn ghost" href="/sm8/addon/org/text-items{{ cq }}">← All text items</a>
+  <h1>Edit text item</h1>
+</header>
+<div class="wrap">
+  {% if saved %}<div class="saved">✓ Saved.</div>{% endif %}
+  <form method="post" action="/sm8/addon/org/text-items/update" class="card">
+    {{ ctx() }}<input type="hidden" name="iid" value="{{ item.id }}">
+    <div class="frow"><label>Heading</label><input name="heading" value="{{ item.heading or '' }}" placeholder="e.g. Scope of works"></div>
+    <div class="frow"><label>Body</label><textarea name="body" placeholder="The reusable text…">{{ item.body or '' }}</textarea></div>
+    <div class="actions">
+      <button class="btn add" type="submit">Save</button>
+      <button class="btn del" type="submit" formaction="/sm8/addon/org/text-items/delete"
+              onclick="return confirm('Delete this text item?')">Delete</button>
+    </div>
+  </form>
+
+  <div class="card" style="margin-top:14px">
+    <label>Attachments (files / pictures)</label>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Files attached here are copied onto the quote when you insert this text item.</p>
+    {% for f in files %}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px">
+      <a href="/sm8/addon/org/text-items/file/{{ f.id }}{{ cq }}" target="_blank" style="text-decoration:none;color:#0e5a8a;font-weight:600">📎 {{ f.filename }}</a>
+      <form method="post" action="/sm8/addon/org/text-items/file/delete" style="margin:0" onsubmit="return confirm('Remove this file?')">
+        {{ ctx() }}<input type="hidden" name="fid" value="{{ f.id }}">
+        <button class="btn del" type="submit" style="padding:4px 10px">Remove</button>
+      </form>
+    </div>
+    {% else %}
+    <p style="color:var(--muted);font-size:13px">No files attached yet.</p>
+    {% endfor %}
+    <form method="post" action="/sm8/addon/org/text-items/file/add" enctype="multipart/form-data" style="margin-top:8px;display:flex;gap:10px;align-items:center">
+      {{ ctx() }}<input type="hidden" name="iid" value="{{ item.id }}">
+      <input type="file" name="file" required>
+      <button class="btn add" type="submit">Upload</button>
+    </form>
+  </div>
+</div>
+</body></html>

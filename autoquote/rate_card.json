@@ -1,0 +1,116 @@
+{
+  "_doc": "Auto-quote rate card. Every price here is a SELL price (what the customer pays) unless noted. This is the ONE file you edit to tune pricing — the engine reads it and never hard-codes a number. Keep it in sync with the ServiceM8 price book; eventually the engine can pull these live from SM8 list_materials() instead. Tune these example numbers to your own pricing; the quote moves with them.",
+
+  "currency": "GBP",
+
+  "heat_pump_packs": {
+    "_doc": "Keyed by 'Make Model|kW'. Price is the supply+commission pack including feet, gateway and controller. Add models as you sell them.",
+    "Vaillant aroTHERM plus|5":  {"price": 4500, "includes": ["Heat pump feet", "MyVaillant Connect gateway", "sensoComfort VR720F controller"]},
+    "Vaillant aroTHERM plus|7":  {"price": 4720, "includes": ["Heat pump feet", "MyVaillant Connect gateway", "sensoComfort VR720F controller"]},
+    "Vaillant aroTHERM plus|10": {"price": 5600, "includes": ["Heat pump feet", "MyVaillant Connect gateway", "sensoComfort VR720F controller"]},
+    "Vaillant aroTHERM plus|12": {"price": 6200, "includes": ["Heat pump feet", "MyVaillant Connect gateway", "sensoComfort VR720F controller"]}
+  },
+
+  "cylinders": {
+    "_doc": "Keyed by litres (nearest size up). Price is supply of the cylinder.",
+    "180": {"price": 1100, "label": "Vaillant uniSTOR PURE Heat Pump 180L"},
+    "210": {"price": 1200, "label": "Vaillant uniSTOR PURE Heat Pump 210L"},
+    "250": {"price": 1450, "label": "Vaillant uniSTOR PURE Heat Pump 250L"},
+    "300": {"price": 1500, "label": "Vaillant uniSTOR PURE Heat Pump 300L"}
+  },
+
+  "ufh": {
+    "_doc": "Underfloor heating. Headline group price = blended_rate_per_m2 x new UFH area. The component prices below are only used to print a materials breakdown (pipe metres, loops, manifold) for Ali to sanity-check — they don't change the headline unless use_component_pricing is true.",
+    "blended_rate_per_m2": 80,
+    "use_component_pricing": false,
+    "pipe_metres_per_m2": {"100": 10.0, "150": 6.7, "200": 5.0, "300": 3.3},
+    "default_pipe_centres_mm": 200,
+    "wastage_pct": 10,
+    "max_loop_metres": 100,
+    "components": {
+      "pipe_per_m": 1.10,
+      "manifold_base": 180,
+      "manifold_port": 28,
+      "clips_per_m2": 1.20,
+      "edge_insulation_per_m2": 0.90,
+      "screed_additive_per_m2": 1.50,
+      "blending_pump_pack": 260
+    }
+  },
+
+  "radiators": {
+    "_doc": "Used only when the report proposes radiators instead of (or alongside) UFH. Priced by the 'new_rad_size' string the parser extracts; fall back to default_each if size not in the table.",
+    "default_each": 220,
+    "by_size": {
+      "600x1200 K2": 180,
+      "600x1400 K2": 210,
+      "600x1600 K3": 280
+    },
+    "fit_labour_each": 90
+  },
+
+  "parts": {
+    "_doc": "PARTS group = plant/pipework to connect the heat pump and cylinder, plus allowances. heat_pump_plant_materials is keyed by HP kW. Lines priced at 0 still print (qty 0) so the customer sees what's by others.",
+    "heat_pump_plant_materials": {"5": 1800, "7": 1900, "10": 2100, "12": 2300},
+    "base_materials": 400,
+    "base_materials_note": "Heat pump base — to be provided and installed by builder per manufacturer spec",
+    "electrical_materials": 0,
+    "electrical_materials_note": "To be provided by site electrician",
+    "waste_disposal": 0,
+    "waste_disposal_note": "Use of site waste facilities required"
+  },
+
+  "labour": {
+    "_doc": "LABOUR group. Survey/design is billed separately at 20% VAT; install labour is 0% VAT (energy-saving materials install). Install days estimate: base + per UFH loop + per radiator, x day_rate. Tune day_rate and the per-unit days to match how your teams actually work.",
+    "survey_design": 300,
+    "day_rate": 400,
+    "install_days_base": 6.0,
+    "install_days_per_ufh_loop": 0.25,
+    "install_days_per_rad": 0.30,
+    "electrical_install_note": "To be carried out by site electrician. Wiring diagram and assistance can be provided",
+    "base_install_note": "To be carried out by builders"
+  },
+
+  "grant": {
+    "_doc": "Boiler Upgrade Scheme. default_eligible=false means the engine assumes NOT eligible (correct for new builds / multiple dwellings) and prints £0 with a review flag. Set per-job when you know the property qualifies.",
+    "bus_amount": 7500,
+    "default_eligible": false,
+    "not_eligible_note": "Not applicable due to multiple new build dwellings",
+    "eligible_note": "Boiler Upgrade Scheme (BUS) grant"
+  },
+
+  "vat": {
+    "_doc": "HMRC Notice 708/6: installation of energy-saving materials in residential property is 0%-rated. Survey/design is standard-rated 20%.",
+    "install_rate": 0.0,
+    "survey_rate": 0.20,
+    "zero_rated_note": "VAT (0%) - Installation",
+    "survey_vat_note": "VAT (20%) - Survey"
+  },
+
+  "payment_schedules": {
+    "_doc": "Two templates. The engine picks 'grant' automatically when a BUS grant is applied (matches Darwin/Thackeray real quotes), otherwise 'standard' (matches Plot 5). Percentages verified penny-accurate against the real proposals.",
+    "standard": {
+      "_doc": "No-grant / new-build. Each stage is a % of the grand total; must sum to 100.",
+      "stages": [
+        {"milestone": "1/4", "title": "Deposit & 1st Fix",                        "pct": 30, "description": "Due on acceptance of proposal. Covers admin, insurance, MCS fees, and initial materials for the UFH and 1st fix."},
+        {"milestone": "2/4", "title": "ASHP & Plant Materials",                   "pct": 45, "description": "Due 14 days before installation starts. Covers the heat pump, cylinder, and remaining plant and equipment."},
+        {"milestone": "3/4", "title": "Installation Payment",                     "pct": 20, "description": "Payable once the heat pump and plant room are fully installed, ahead of commissioning and handover."},
+        {"milestone": "4/4", "title": "Commissioning & Handover - Final Payment", "pct": 5,  "description": "Due once your system is fully commissioned and we've completed the final handover with you."}
+      ]
+    },
+    "grant": {
+      "_doc": "BUS grant job. Deposit + advanced are each a % of the SUBTOTAL (before the grant is deducted). Final balance is whatever's left of the customer's NET total. The grant is shown as an info-only line OFGEM pays SHS directly.",
+      "subtotal_pct_stages": [
+        {"milestone": "1/4", "title": "Initial Deposit",  "pct": 25, "description": "Due upon acceptance of proposal. Covers admin, insurance and MCS fees as well as initial procurement of materials."},
+        {"milestone": "2/4", "title": "Advanced Payment", "pct": 25, "description": "Due to be paid no later than 7 days prior to start date."}
+      ],
+      "final_balance": {"milestone": "3/4", "title": "Final Balance", "description": "Payable on completion or refundable when we receive BUS Grant."},
+      "grant_info":    {"milestone": "4/4", "title": "BUS Grant",     "description": "This will be paid directly to us from OFGEM and is for information only."}
+    }
+  },
+
+  "rounding": {
+    "_doc": "Round each group's headline to the nearest £group_total_to for tidy quotes.",
+    "group_total_to": 50
+  }
+}

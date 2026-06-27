@@ -10,7 +10,7 @@
  /* right details sidebar — floats, reserved column the main copy never enters */
  .sidebar{float:right;width:30%}
  .logo{text-align:right;margin-bottom:18px}
- .logo img{width:158px}
+ .logo img{width:190px}
  .sf{margin-bottom:11px}
  .sf .lab{color:#9aa3af;font-size:7.5px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
  .sf .val{font-size:10px;color:#333}
@@ -31,8 +31,8 @@
  .item .b .a{font-size:11px}
  .item .d .pack{margin:5px 0 0;padding-left:15px;color:#555;font-size:9.5px}
  .item .d .pack li{margin:1.5px 0}
- .sechead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #222;padding:16px 0 5px}
- .sechead .sn{font-size:8.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#8a8a8a}
+ .sechead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #d7dde5;padding:18px 0 6px}
+ .sechead .sn{font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;color:#1f2937}
  .sechead .ss{font-size:11px;font-weight:700}
  .secdesc{color:#555;font-size:10px;margin:6px 0 2px;white-space:pre-line}
 
@@ -73,7 +73,7 @@
     {% if p.customer_address %}<div class="val" style="white-space:pre-line;margin-top:2px">{{ p.customer_address }}</div>{% endif %}</div>
   {% if p.site_address %}<div class="sf"><div class="lab">Site Address</div><div class="val" style="white-space:pre-line">{{ p.site_address }}</div></div>{% endif %}
   {% if p.customer_email %}<div class="sf"><div class="lab">Email</div><div class="val lk">{{ p.customer_email }}</div></div>{% endif %}
-  <div class="sf"><div class="lab">Proposal Number</div><div class="val">{{ p.number }}</div></div>
+  <div class="sf"><div class="lab">Proposal Number</div><div class="val">{{ p.quote_ref or p.number }}</div></div>
   <div class="sf"><div class="lab">Date</div><div class="val">{{ date }}</div></div>
   {% if expiry %}<div class="sf"><div class="lab">Expiry Date</div><div class="val">{{ expiry }}</div></div>{% endif %}
 </div>
@@ -85,12 +85,13 @@
 <div class="items">
 {% for sec in sections %}
   {% if sec.kind == 'text' %}
-    <div class="item"><div class="d"><h3>{{ sec.heading }}</h3>{% if sec.description %}<div class="desc">{{ sec.description }}</div>{% endif %}</div></div>
+    <div class="item"><div class="d"><h3>{{ sec.heading }}</h3>{% if sec.description %}<div class="desc">{{ sec.description }}</div>{% endif %}{% for f in sec.files or [] %}{% if f.is_image %}<img src="file://{{ f.stored_path }}" style="max-width:100%;margin:6px 0;border-radius:4px">{% endif %}{% endfor %}{% for f in (sec.files or [])|rejectattr('is_image') %}<div class="desc" style="color:#777">Attachment: {{ f.filename }} (open your online quote to view)</div>{% endfor %}</div></div>
   {% else %}
     {% if sec.image_path %}<img src="file://{{ sec.image_path }}" style="width:100%;max-height:200px;object-fit:cover;border-radius:6px;margin:10px 0 4px">{% endif %}
-    {% if sec.heading %}<div class="sechead"><span class="sn">{{ sec.heading }}</span>{% if pd in ['line','subtotals'] %}<span class="ss">£{{ sec.subtotal|money }}</span>{% endif %}</div>{% endif %}
+    {% if sec.heading %}<div class="sechead"><span class="sn">{{ sec.heading }}</span>{% if sec.bundle and pd in ['line','subtotals'] %}<span class="ss">£{{ sec.subtotal|money }}</span>{% endif %}</div>{% endif %}
     {% if sec.description %}<div class="secdesc">{{ sec.description }}</div>{% endif %}
     {% macro pdffiles(it) %}{% for f in it.files or [] %}{% if f.is_image %}<img src="file://{{ f.stored_path }}" style="max-width:100%;margin:6px 0;border-radius:4px">{% endif %}{% endfor %}{% for f in (it.files or [])|rejectattr('is_image') %}<div class="desc" style="color:#777">Attachment: {{ f.filename }} (open your online quote to view)</div>{% endfor %}{% endmacro %}
+    {% if not sec.bundle %}
     {% for it in sec['items'] %}{% if it.item_type == 'price' %}
     <div class="item">
       <div class="d"><h3>{{ it.heading }}</h3>{% if it.description %}<div class="desc">{{ it.description }}</div>{% endif %}{% if it.components %}<ul class="pack">{% for cmp in it.components %}<li>{{ cmp.heading }}{% if cmp.qty and cmp.qty != 1 %} &times; {{ cmp.qty|qty }}{% endif %}</li>{% endfor %}</ul>{% endif %}{{ pdffiles(it) }}</div>
@@ -105,6 +106,8 @@
     <div class="item"><div class="d"><h3>{{ it.heading or 'Subtotal' }}</h3></div>
       <div class="b"><div class="a" style="font-weight:700">£{{ subs.get(it.id, 0)|money }}</div></div></div>
     {% endif %}{% endfor %}
+    {% if pd == 'subtotals' %}<div class="item"><div class="d"><h3>Subtotal</h3></div><div class="b"><div class="a" style="font-weight:700">£{{ sec.subtotal|money }}</div></div></div>{% endif %}
+    {% endif %}
   {% endif %}
 {% endfor %}
 </div>
@@ -131,7 +134,7 @@
     {% for s in schedule.rows %}<div class="prow{% if s.is_grant %} pgrant{% endif %}"><span class="pbadge">{{ loop.index }}/{{ schedule.rows|length }}</span><span class="pname">{{ s.name }}{% if s.basis %} <span style="font-weight:400;font-size:8.5px;color:#8a8a8a">· {{ s.basis }}</span>{% endif %}</span><span class="pamt">£{{ s.amount|money }}</span>{% if s.description %}<div class="pdesc">{{ s.description }}</div>{% endif %}</div>
     {% endfor %}<div class="prow ptot"><span class="pname">Total</span><span class="pamt">£{{ schedule.total|money }}</span></div>
   </div>{% endif %}
-  <p>Payments to: {{ company.legal_name }} &middot; Sort Code 30-94-55 &middot; Account Number 31351762. A deposit becomes payable on acceptance for quotes over £1,000.00; smaller jobs are settled on completion.</p></div>{% endif %}
+  <p>Payments to: {{ company.legal_name }} &middot; Sort Code {{ company.sort_code }} &middot; Account Number {{ company.account_number }}. A deposit becomes payable on acceptance for quotes over £1,000.00; smaller jobs are settled on completion.</p></div>{% endif %}
 <div class="sec"><h4>Warranty</h4>
   <p>All work is covered by a 12-month parts and labour warranty.</p></div>
 <div class="sec"><h4>Terms &amp; Conditions</h4>

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Accepted — Proposal{% endblock %}
+{% block title %}Accepted — SHS Proposal{% endblock %}
 {% block content %}
 <div class="card">
-  <div class="banner">✓ Quote #{{ p.number }} accepted — thank you, {{ signature }}.</div>
+  <div class="banner">✓ Quote #{{ p.quote_ref or p.number }} accepted — thank you, {{ signature }}.</div>
   <div class="head">
     <h1>{{ p.title }}</h1>
     <div class="sub">Accepted for £{{ totals.total|money }} · a confirmation and PDF have been saved to your job.</div>
@@ -14,8 +14,8 @@
     {% if deposits_enabled and deposit_due_now(schedule) > 0 %}
     <a class="btn accept" href="/p/{{ token }}/deposit" style="margin-bottom:14px">Pay your £{{ '%.2f'|format(deposit_due_now(schedule)) }} deposit →</a><br>
     {% endif %}
-    <a class="btn pdf" href="/p/{{ token }}/pdf" target="_blank">⤓ Download your accepted quote (PDF)</a>
-    <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay 💳 View your payments &amp; receiptsamp; download</a>
+    <a class="btn pdf" href="/p/{{ token }}/quotedoc" target="_blank" rel="noopener">⤓ Download your accepted quote (PDF)</a>
+    <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay &amp; download</a>
   </div>
   {% if schedule %}<div class="terms">
     <h4>Payment schedule</h4>

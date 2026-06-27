@@ -1,0 +1,47 @@
+{% extends "app_base.html" %}
+{% block title %}New quote · SHS{% endblock %}
+{% block content %}
+<h1>New quote from a job</h1>
+<p class="pagesub">{{ jobs|length }} open job{{ '' if jobs|length==1 else 's' }} · {{ n_quote }} awaiting a quote · tap one to start</p>
+
+<div class="searchbar"><input id="q" type="search" placeholder="Search customer, job number or address…" autocomplete="off"></div>
+
+<div class="card"><div class="rows" id="rows">
+  {% for j in jobs %}
+  {% set pid = quoted.get(j.uuid) %}
+  <a class="row"
+     href="{% if pid %}/app/{{ key }}/q/{{ pid }}{% else %}/app/{{ key }}/job/{{ j.uuid }}/new{% endif %}"
+     data-search="{{ ((j.customer or '') ~ ' ' ~ (j.number or '') ~ ' ' ~ (j.address or '') ~ ' ' ~ (j.desc or ''))|lower }}">
+    <div class="main">
+      <div class="top">
+        <span class="name">{{ j.customer }}</span>
+        {% if j.status=='Quote' %}<span class="pill blue">Quote</span>{% else %}<span class="pill green">Work Order</span>{% endif %}
+        {% if pid %}<span class="pill none">Quoted ✓</span>{% endif %}
+      </div>
+      <div class="sub">#{{ j.number }}{% if j.address %} · {{ j.address }}{% endif %}{% if j.desc %} · {{ j.desc }}{% endif %}</div>
+    </div>
+    <div class="right">
+      {% if pid %}<span class="muted">Open</span>{% else %}<span class="btn brand" style="padding:6px 11px;font-size:13px">Create</span>{% endif %}
+    </div>
+    <span class="chev">›</span>
+  </a>
+  {% else %}
+  <div class="empty">No open jobs found.</div>
+  {% endfor %}
+</div></div>
+<div class="empty" id="nomatch" style="display:none">No jobs match your search.</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  var q=document.getElementById('q'), rows=document.getElementById('rows'), nm=document.getElementById('nomatch');
+  if(!q) return;
+  q.addEventListener('input',function(){
+    var t=q.value.trim().toLowerCase(), n=0, all=rows.querySelectorAll('.row');
+    all.forEach(function(r){var m=!t||r.getAttribute('data-search').indexOf(t)>=0;r.style.display=m?'':'none';if(m)n++;});
+    nm.style.display=(all.length&&n===0)?'block':'none';
+  });
+})();
+</script>
+{% endblock %}

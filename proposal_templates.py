@@ -30,8 +30,6 @@ TEMPLATES = {
         'label': 'Repair',
         'title': None,  # use the job description
         'items': [
-            {'item_type': 'text', 'heading': 'Scope of works',
-             'description': 'Works as discussed during our visit, detailed below.'},
             {'item_type': 'price', 'heading': 'Labour — first visit',
              'description': 'Initial visit to carry out the works described.',
              'qty': 1, 'unit_price': 100, 'cost_price': 45, 'vat_rate': 20,

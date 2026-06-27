@@ -200,8 +200,13 @@ def _receipt(token, kind, stage_id):
     pdf = sp.receipt_pdf(data['proposal']['id'], kind, token, stage_id)
     if not pdf:
         abort(404)
-    n = ctx['prop']['number']
-    fname = f'receipt-{n}-{kind}{("-" + str(stage_id)) if stage_id else ""}.pdf'
+    import re
+    prop = ctx['prop']
+    jobno = (str(prop.get('sm8_job_number') or '').strip() or str(prop.get('number') or '')).strip()
+    title = (prop.get('title') or 'Quote').strip()
+    stage = (ctx.get('stage_name') or 'Payment').strip()
+    fname = re.sub(r'[\\/:*?"<>|]+', '-',
+                   re.sub(r'\s+', ' ', f'{jobno} {title} - {stage} Receipt')).strip() + '.pdf'
     return Response(pdf, mimetype='application/pdf',
                     headers={'Content-Disposition': f'attachment; filename="{fname}"'})
 

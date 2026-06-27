@@ -1,21 +1,30 @@
-# Python
+# virtualenv & caches
 venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 
-# Secrets / local config — never commit
+# homemade backups (now superseded by git history)
+.backups/
+*.bak
+*.bak-*
+*.orig
+
+# secrets / tokens — NEVER commit (live secrets are in /etc/shs-proposals.env)
 *.env
-.env
-.env.servicem8
+.env*
 sm8_oauth.json
+*.pem
+*.key
+*credentials*
 
-# Local runtime data (PDFs, uploaded files, generated docs)
-/var/
-pdf/
+# generated / runtime data
 *.pdf
-files/
+*.log
+*.db
+*.sqlite*
+/var/
 
-# Editor/OS noise
+# OS noise
 .DS_Store
 *.swp

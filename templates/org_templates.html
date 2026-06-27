@@ -3,10 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Quote templates — Proposals</title>
+<title>Quote templates — SHS Proposals</title>
 <script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
 <script>
- var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+ var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {}
 </script>
 <style>
  :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--red:#b42318}
@@ -15,6 +15,7 @@
  .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
    padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
  .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
  .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
  .wrap{max-width:860px;margin:0 auto;padding:18px}
  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
@@ -32,16 +33,35 @@
  .note{background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;border-radius:10px;padding:12px 14px;
    font-size:13.5px;margin-bottom:14px}
  h1{font-size:17px;margin:0}
-</style></head>
+
+ .tabs{display:flex;gap:4px;border-bottom:1px solid #d7dde5;background:#e7ebf0;padding:0 18px}
+ .tabs a{padding:10px 16px;font-size:13.5px;font-weight:700;text-decoration:none;color:var(--muted);
+   border-bottom:3px solid transparent;margin-bottom:-1px}
+ .tabs a.active{color:var(--accent);border-bottom-color:var(--accent)}
+ .tabs a.disabled{color:#aab3bf;cursor:default}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
 <body>
 {% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+{% set cq = '?s=' ~ carry.s ~ '&job=' ~ carry.job ~ '&job_uuid=' ~ carry.job_uuid %}
 
 <header class="shell">
   <div style="display:flex;align-items:center;gap:12px">
     <a class="btn ghost" href="/sm8/addon?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to proposals</a>
+    <a class="btn ghost" href="/sm8/addon/org/settings?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Settings</a>
     <h1>Settings — Quote templates</h1>
   </div>
+  <form method="post" action="/sm8/addon/org/templates/new" style="margin:0">
+    {{ ctx() }}<input type="hidden" name="name" value="New template">
+    <button class="btn add" type="submit">➕ New template</button>
+  </form>
 </header>
+
+<nav class="tabs">
+  <a class="active" href="/sm8/addon/org/templates{{ cq }}">Templates</a>
+  <a href="/sm8/addon/org/packs{{ cq }}">Packs</a>
+  <a href="/sm8/addon/org/text-items{{ cq }}">Text Items</a>
+</nav>
 
 <div class="wrap">
   <div class="card">
@@ -55,10 +75,10 @@
     </form>
   </div>
 
-  <div class="note">Templates are saved from a quote: open it, go to <b>Preview &amp; Send → Other
-    options → Save as template</b>. New quotes start from them via the Start-a-new-proposal list.
-    To change a template’s content, create a quote from it, edit, and save it again (then delete
-    the old copy here). Titles and text can carry merge tags like &lt;Name&gt; and
+  <div class="note"><b>Build or save a template</b> — use <b>➕ New template</b> above to start a blank one and add
+    line items directly, or use <b>Save as template</b> in the quote builder (or Preview &amp; Send) to snapshot an
+    existing quote. <b>Manage your templates below:</b> rename inline, click <b>Edit</b> to change its content,
+    pick the payment schedule, or delete. Titles/text can carry merge tags like &lt;Name&gt; and
     &lt;install-address&gt; — they fill in from the job automatically.</div>
 
   {% for t in tpls %}
@@ -68,6 +88,7 @@
         {{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}">
         <input class="nm" name="name" value="{{ t.name }}" title="Rename (saves on change)">
       </form>
+      <a class="btn ghost" href="/sm8/addon/org/templates/edit/{{ t.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Edit</a>
       <form method="post" action="/sm8/addon/org/templates/delete" style="margin:0">
         {{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}">
         <button class="iconbtn del" title="Delete">✕</button>
@@ -88,7 +109,7 @@
     </div>
   </div>
   {% else %}
-  <div class="card empty">No saved templates yet — open a quote and use Preview &amp; Send → Save as template.</div>
+  <div class="card empty">No saved templates yet — use ➕ New template above, or open a quote and use Preview &amp; Send → Save as template.</div>
   {% endfor %}
 </div>
 

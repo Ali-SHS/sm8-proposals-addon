@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Settings — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ h1{font-size:17px;margin:0}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:920px;margin:0 auto;padding:22px 18px}
+ .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+ a.tile{display:block;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-decoration:none;color:inherit;transition:border-color .12s,box-shadow .12s}
+ a.tile:hover{border-color:#b9c6d6;box-shadow:0 2px 10px rgba(20,40,80,.06)}
+ .tile .ic{font-size:22px}
+ .tile h2{font-size:15.5px;margin:6px 0 3px}
+ .tile p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+ .grouphead{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:22px 4px 8px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% set cq = '?s=' ~ carry.s ~ '&job=' ~ carry.job ~ '&job_uuid=' ~ carry.job_uuid %}
+{% macro tile(href, ic, title, desc) %}
+  <a class="tile" href="{{ href }}{{ cq }}"><div class="ic">{{ ic }}</div><h2>{{ title }}</h2><p>{{ desc }}</p></a>
+{% endmacro %}
+<header class="shell">
+  <a class="btn ghost" href="/sm8/addon{{ cq }}">← Back to proposals</a>
+  <h1>Settings</h1>
+</header>
+<div class="wrap">
+
+  <div class="grouphead">Quotes</div>
+  <div class="grid">
+    {{ tile('/sm8/addon/org/templates', '📄', 'Quote templates', 'Reusable starting points (Repair, ASHP install …) for new quotes.') }}
+    {{ tile('/sm8/addon/org/price-items', '💷', 'Price items', 'Reusable costed lines, priced live from your catalogue.') }}
+    {{ tile('/sm8/addon/org/text-items', '📝', 'Text items', 'Reusable text blocks (scope, notes, disclaimers) to drop into a quote.') }}
+    {{ tile('/sm8/addon/org/packs', '📦', 'Packs', 'Appliance/material bundles that expand to their own parts.') }}
+    {{ tile('/sm8/addon/org/terms', '📜', 'Standard terms', 'The terms blocks copied into the foot of every quote.') }}
+    {{ tile('/sm8/addon/org/schedules', '📅', 'Payment schedules', 'Stage-payment templates (deposit / balance / grant).') }}
+  </div>
+
+  <div class="grouphead">Emails</div>
+  <div class="grid">
+    {{ tile('/sm8/addon/org/email', '✉️', 'Customer quote email', 'The email that goes with every quote — subject, header, message, merge tags.') }}
+    {{ tile('/sm8/addon/org/supplier-emails', '🛠️', 'Supplier email templates', 'Price requests and parts orders (branch collection / delivery to office / delivery to site).') }}
+  </div>
+
+  <div class="grouphead">Automation</div>
+  <div class="grid">
+    {{ tile('/sm8/addon/org/autoquote', '⚡', 'Auto-quote', 'Triggers, per-template settings and automation levels for the Job-Sheet → quote workflow.') }}
+    {{ tile('/sm8/addon/org/suppliers', '🏬', 'Suppliers', 'The merchants price requests and orders are sent to.') }}
+  </div>
+
+</div>
+</body></html>

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>{% block title %}Proposal{% endblock %}</title>
+<title>{% block title %}SHS Proposal{% endblock %}</title>
 <style>
  :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--brand:#1a7f37;--accent:#0e5a8a}
  *{box-sizing:border-box}
@@ -11,7 +11,9 @@
    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
  .wrap{max-width:760px;margin:0 auto;padding:0 0 60px}
  .topbar{background:#fff;border-bottom:1px solid var(--line)}
- .topbar .inner{max-width:760px;margin:0 auto;padding:12px 20px;display:flex;justify-content:space-between;align-items:center}
+ .topbar .inner{max-width:760px;margin:0 auto;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+ .topbar .tb-logo{height:48px;display:block;flex:0 0 auto}
+ .topbar .tb-phone{color:var(--muted);font-size:13px;white-space:nowrap;flex:0 0 auto}
  .brandname{font-weight:700;color:var(--accent);font-size:15px}
  .card{background:#fff;margin:20px;border:1px solid var(--line);border-radius:14px;
    box-shadow:0 1px 3px rgba(0,0,0,.05);overflow:hidden}
@@ -36,8 +38,8 @@
  .priceline{text-align:right;margin-top:12px;font-variant-numeric:tabular-nums}
  .priceline .qty{color:var(--muted);font-size:13px;margin-right:12px}
  .priceline .amt{font-size:16px;font-weight:700}
- .sechead{display:flex;justify-content:space-between;align-items:baseline;padding:22px 0 8px;border-bottom:2px solid var(--ink)}
- .sechead .secname{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+ .sechead{display:flex;justify-content:space-between;align-items:baseline;padding:24px 0 8px;border-bottom:1.5px solid var(--line)}
+ .sechead .secname{font-size:18px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink)}
  .sechead .secsub{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
  .secdesc{color:#4b5563;font-size:13.5px;margin:8px 0 2px;white-space:pre-line}
  .secimg{width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin:16px 0 4px;display:block}
@@ -111,12 +113,25 @@
  .addrs{display:flex;gap:26px;flex-wrap:wrap;margin-top:12px;justify-content:center}
  .addr{font-size:12.5px;color:#374151;white-space:pre-line;line-height:1.4;text-align:left}
  .addr .albl{display:block;font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+ .head--split{display:flex;justify-content:space-between;gap:28px;flex-wrap:wrap;text-align:left;align-items:flex-start}
+ .head--split h1{text-align:left;margin:0}
+ .head--split .sub{text-align:left;margin-top:8px}
+ .head-main{flex:1 1 280px;min-width:220px}
+ .head-side{flex:0 0 auto;min-width:170px;max-width:260px;text-align:left;font-size:12.5px;color:#374151}
+ .head-side .hs-row{margin-bottom:11px;white-space:pre-line;line-height:1.45}
+ .head-side .hs-row:last-child{margin-bottom:0}
+ .head-side .albl{display:block;font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+ .head-side .hs-sub{color:var(--muted);font-size:12px;margin-top:1px}
+ @media(max-width:560px){.head--split{flex-direction:column;gap:14px;justify-content:flex-start}.head-main{flex:0 0 auto}.head-side{max-width:none}
+   .topbar .inner{padding:10px 14px}.topbar .tb-logo{height:34px}.topbar .tb-phone{font-size:12px}}
+ .testbanner{background:#fff7ed;border:1px solid #f0d9ad;color:#9a3412;border-radius:8px;padding:10px 12px;font-weight:700;font-size:13px;margin:0 0 14px;text-align:center}
 </style></head>
 <body>
 <div class="topbar"><div class="inner">
-  <img src="/static/logo.png" alt="Company logo" style="height:30px">
-  <span style="color:var(--muted);font-size:13px">{{ company.phone }}</span>
+  <img class="tb-logo" src="/static/logo.png" alt="Company logo">
+  <span class="tb-phone">{{ company.phone }}</span>
 </div></div>
 <main class="wrap">{% block content %}{% endblock %}</main>
 {% block script %}{% endblock %}
+
 </body></html>

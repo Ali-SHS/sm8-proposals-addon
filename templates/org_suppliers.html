@@ -3,10 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Suppliers — Proposals</title>
+<title>Suppliers — SHS Proposals</title>
 <script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
 <script>
- var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+ var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {}
 </script>
 <style>
  :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--red:#b42318}
@@ -27,13 +27,15 @@
  .note{background:#eef4fb;border:1px solid #cfe0f3;color:#244;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
  h1{font-size:17px;margin:0}
  .warn{color:var(--red);font-size:12px}
-</style></head>
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
 <body>
 {% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
 
 <header class="shell">
   <div style="display:flex;align-items:center;gap:12px">
     <a class="btn ghost" href="/sm8/addon?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to proposals</a>
+    <a class="btn ghost" href="/sm8/addon/org/settings?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Settings</a>
     <h1>Settings — Suppliers</h1>
   </div>
   <form method="post" action="/sm8/addon/org/suppliers/new" class="srow">{{ ctx() }}

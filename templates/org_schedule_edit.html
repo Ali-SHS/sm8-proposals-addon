@@ -3,10 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Edit payment schedule — Proposals</title>
+<title>Edit payment schedule — SHS Proposals</title>
 <script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
 <script>
- var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+ var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {}
 </script>
 <style>
  :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
@@ -20,13 +20,12 @@
  .wrap{max-width:860px;margin:0 auto;padding:18px}
  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
  h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 10px}
- input,select{padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:#fff;font-family:inherit}
+ input,select,textarea{padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:#fff;font-family:inherit;color:var(--ink)}
+ textarea{resize:vertical;line-height:1.4}
  label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
  .titlerow input{width:100%;font-size:20px;font-weight:700;padding:10px 12px;border:none;border-bottom:1px solid var(--line)}
- .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
  .fin{color:var(--muted);font-size:12.5px}
- .samt{font-size:13px;font-weight:700;white-space:nowrap}
- .rowbtns{margin:-4px 0 6px;display:flex;gap:6px}
+ .rowbtns{margin:2px 0 4px;display:flex;gap:6px}
  .iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:#fff;
    border:1px solid #cfd6df;border-radius:6px;cursor:pointer;font-size:14px;line-height:1;color:#4a5564;padding:0;font-weight:700}
  .iconbtn:hover{background:#eef1f5}
@@ -36,10 +35,25 @@
  .saved.busy{color:#b26a00}.saved.err{color:var(--red)}.saved.ok{color:var(--brand)}
  .warnchip{background:#fde8e8;color:var(--red);font-size:11px;font-weight:700;border-radius:999px;padding:3px 11px}
  .badge.def{background:#e8f5ee;color:var(--brand);font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 10px}
- .totbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
- .tot{font-size:18px;font-weight:800}
- .basis{color:var(--muted);font-size:11.5px;white-space:nowrap}
-</style></head>
+
+ /* Spruce-style stage cards */
+ .stage{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fcfdfe}
+ .stage.grant{background:#f4faf6;border-color:#cfe6d6}
+ .stage .top{display:flex;align-items:flex-start;gap:10px}
+ .stage .num{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;
+   font-size:12.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:2px}
+ .stage.grant .num{background:var(--brand)}
+ .stage .body{flex:1;min-width:0}
+ .stage .nm{width:100%;font-size:15px;font-weight:700;padding:7px 9px;border:1px solid transparent;
+   border-radius:7px;background:#fff;border-color:var(--line)}
+ .stage textarea.desc{width:100%;margin-top:7px}
+ .typerow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:9px}
+ .typerow .fld label{display:block}
+ .typerow select.ctype{min-width:175px}
+ .typerow input.cval{width:90px}
+ .gflag{color:var(--brand);font-size:11.5px;font-weight:700}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
 <body>
 {% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
 
@@ -58,91 +72,158 @@
       {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}">
       <input name="name" value="{{ tpl.name }}" placeholder="Schedule name">
     </form>
-    <div class="fin" style="margin-top:6px">Amounts below are previewed against a
-      £{{ '{:,.0f}'.format(sample_total) }} example quote. RECC rules: deposit ≤ 25%,
+    <div class="fin" style="margin-top:6px">Set out each payment stage — its name, a short
+      description for the customer, and how the amount is worked out (a percentage, a fixed
+      figure, the remaining balance, or the BUS grant). RECC rules: deposit ≤ 25%,
       deposit + advance payments ≤ 60%, advances no more than 3 weeks before delivery.</div>
   </div>
 
   <div class="card" id="stages">
     <h2>Stages</h2>
     {% for st in stages %}
-    <form method="post" action="/sm8/addon/org/stage/update" class="row" style="border-bottom:1px solid var(--line);padding:8px 0" data-autosave>
+    {% set is_grant = st.is_grant %}
+    <form method="post" action="/sm8/addon/org/stage/update" class="stage{% if is_grant %} grant{% endif %}" data-autosave data-stagerow>
       {{ ctx() }}<input type="hidden" name="stage_id" value="{{ st.id }}">
-      <input name="name" value="{{ st.name }}" style="width:150px">
-      <input name="description" value="{{ st.description or '' }}" placeholder="Description" style="flex:1;min-width:120px">
-      <select name="calc_type" class="ctype">
-        <option value="pct_total"{% if st.calc_type=='pct_total' %} selected{% endif %}>% of total</option>
-        <option value="pct_post_grant"{% if st.calc_type=='pct_post_grant' %} selected{% endif %}>% of post-grant</option>
-        <option value="fixed"{% if st.calc_type=='fixed' %} selected{% endif %}>Fixed £</option>
-        <option value="remainder"{% if st.calc_type=='remainder' %} selected{% endif %}>Remainder</option>
-      </select>
-      <input class="cval" name="value" value="{{ st.value|qty }}" style="width:70px{% if st.calc_type=='remainder' %};visibility:hidden{% endif %}">
-      <label class="fin" style="display:flex;align-items:center;gap:4px"><input type="checkbox" name="is_grant" {% if st.is_grant %}checked{% endif %}> grant</label>
-      <span class="samt">= £<span class="amt">{{ st.amount|money }}</span></span>
-    </form>
-    <div class="rowbtns">
-      <form method="post" action="/sm8/addon/org/stage/move" style="display:inline">{{ ctx() }}<input type="hidden" name="stage_id" value="{{ st.id }}"><input type="hidden" name="direction" value="up"><button class="iconbtn" {% if loop.first %}disabled{% endif %} title="Move up">↑</button></form>
-      <form method="post" action="/sm8/addon/org/stage/move" style="display:inline">{{ ctx() }}<input type="hidden" name="stage_id" value="{{ st.id }}"><input type="hidden" name="direction" value="down"><button class="iconbtn" {% if loop.last %}disabled{% endif %} title="Move down">↓</button></form>
-      <form method="post" action="/sm8/addon/org/stage/delete" style="display:inline">{{ ctx() }}<input type="hidden" name="stage_id" value="{{ st.id }}"><button class="iconbtn del" title="Delete">✕</button></form>
-    </div>
-    {% endfor %}
-    <div class="totbar"><span class="fin">A “Remainder” stage always absorbs whatever the
-      other stages leave, so the schedule reconciles on every quote.</span>
-      <span>Schedule total <span class="tot">£<span id="iSched">{{ sched_total|money }}</span></span></span></div>
-
-    <form method="post" action="/sm8/addon/org/stage/add" class="row" style="margin-top:10px">
-      {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}">
-      <div><label>Stage name</label><input name="name" placeholder="e.g. Advanced Payment" style="width:160px"></div>
-      <div style="flex:1;min-width:140px"><label>Description</label><input name="description" style="width:100%"></div>
-      <div><label>Type</label>
-        <select name="calc_type" class="ctype">
-          <option value="pct_total">% of total</option>
-          <option value="pct_post_grant">% of post-grant</option>
-          <option value="fixed">Fixed £</option>
-          <option value="remainder">Remainder</option>
-        </select>
+      {# Hidden fields actually submitted to the server; the visible UI dropdown drives them. #}
+      <input type="hidden" name="calc_type" class="h-calc" value="{{ 'fixed' if is_grant else st.calc_type }}">
+      <input type="checkbox" name="is_grant" class="h-grant" hidden {% if is_grant %}checked{% endif %}>
+      <div class="top">
+        <span class="num">{{ loop.index }}</span>
+        <div class="body">
+          <input class="nm" name="name" value="{{ st.name }}" placeholder="Stage name">
+          <textarea class="desc" name="description" rows="2" placeholder="Description shown to the customer">{{ st.description or '' }}</textarea>
+          <div class="typerow">
+            <div class="fld">
+              <label>Type</label>
+              <select class="ctype" data-ui-type>
+                <option value="pct_total"{% if not is_grant and st.calc_type=='pct_total' %} selected{% endif %}>% of total</option>
+                <option value="pct_post_grant"{% if not is_grant and st.calc_type=='pct_post_grant' %} selected{% endif %}>% of post-grant</option>
+                <option value="fixed"{% if not is_grant and st.calc_type=='fixed' %} selected{% endif %}>Fixed £</option>
+                <option value="remainder"{% if not is_grant and st.calc_type=='remainder' %} selected{% endif %}>Remainder</option>
+                <option value="grant_fixed"{% if is_grant %} selected{% endif %}>BUS Grant (fixed £)</option>
+              </select>
+            </div>
+            <div class="fld">
+              <label class="lbl-val">Value</label>
+              <input class="cval" name="value" value="{{ st.value|qty }}"{% if not is_grant and st.calc_type=='remainder' %} style="visibility:hidden"{% endif %}>
+            </div>
+            <span class="gflag" {% if not is_grant %}hidden{% endif %}>Paid by OFGEM — info only, not charged to the customer.</span>
+          </div>
+          <div class="rowbtns">
+            <button class="iconbtn" formaction="/sm8/addon/org/stage/move" formmethod="post" name="direction" value="up" {% if loop.first %}disabled{% endif %} title="Move up">↑</button>
+            <button class="iconbtn" formaction="/sm8/addon/org/stage/move" formmethod="post" name="direction" value="down" {% if loop.last %}disabled{% endif %} title="Move down">↓</button>
+            <button class="iconbtn del" formaction="/sm8/addon/org/stage/delete" formmethod="post" title="Delete">✕</button>
+          </div>
+        </div>
       </div>
-      <div><label>Value</label><input name="value" value="0" class="cval" style="width:70px"></div>
-      <label class="fin" style="display:flex;align-items:center;gap:4px"><input type="checkbox" name="is_grant"> grant</label>
-      <button class="btn add" type="submit">Add stage</button>
+    </form>
+    {% endfor %}
+
+    <div class="fin" style="margin:6px 0 12px">A “Remainder” stage always absorbs whatever the
+      other stages leave, so the schedule reconciles on every quote. A “BUS Grant” stage is a
+      fixed figure paid to us by OFGEM — it is shown for information and is not charged to the
+      customer.</div>
+
+    <form method="post" action="/sm8/addon/org/stage/add" class="stage" data-stagerow>
+      {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}">
+      <input type="hidden" name="calc_type" class="h-calc" value="pct_total">
+      <input type="checkbox" name="is_grant" class="h-grant" hidden>
+      <div class="top">
+        <span class="num">＋</span>
+        <div class="body">
+          <input class="nm" name="name" placeholder="New stage name — e.g. Advanced Payment">
+          <textarea class="desc" name="description" rows="2" placeholder="Description shown to the customer"></textarea>
+          <div class="typerow">
+            <div class="fld">
+              <label>Type</label>
+              <select class="ctype" data-ui-type>
+                <option value="pct_total" selected>% of total</option>
+                <option value="pct_post_grant">% of post-grant</option>
+                <option value="fixed">Fixed £</option>
+                <option value="remainder">Remainder</option>
+                <option value="grant_fixed">BUS Grant (fixed £)</option>
+              </select>
+            </div>
+            <div class="fld">
+              <label class="lbl-val">Value</label>
+              <input class="cval" name="value" value="0">
+            </div>
+            <span class="gflag" hidden>Paid by OFGEM — info only, not charged to the customer.</span>
+            <button class="btn add" type="submit">Add stage</button>
+          </div>
+        </div>
+      </div>
     </form>
   </div>
 </div>
 
 <script>
-// autosave (name + stage rows) refreshing the £-preview amounts + warning chip
+const GRANT_DEFAULT = 7500;  // BUS grant default fixed £ when a stage is switched to the grant type
 const ind=document.getElementById('savedInd');
 function setSaved(s){if(!ind)return;ind.className='saved '+(s||'');
   ind.textContent={busy:'Saving…',ok:'All changes saved',err:'Couldn’t save — retrying on next change'}[s||'ok'];}
 const timers=new WeakMap();var seq=0;
+
+// Keep the hidden calc_type / is_grant fields (the ones the server reads) in sync
+// with the visible "Type" dropdown. "grant_fixed" is a UI-only choice that maps to
+// calc_type=fixed + is_grant=on; everything else clears the grant flag.
+function syncType(form){
+  const sel=form.querySelector('[data-ui-type]'); if(!sel) return;
+  const hCalc=form.querySelector('.h-calc');
+  const hGrant=form.querySelector('.h-grant');
+  const val=form.querySelector('.cval');
+  const flag=form.querySelector('.gflag');
+  const vlabel=form.querySelector('.lbl-val');
+  const isGrant=(sel.value==='grant_fixed');
+  if(hGrant) hGrant.checked=isGrant;
+  if(hCalc) hCalc.value=isGrant?'fixed':sel.value;
+  if(form.classList) form.classList.toggle('grant', isGrant);
+  if(flag) flag.hidden=!isGrant;
+  // value box: hidden only for plain "remainder"; always shown (and £) for grant/fixed
+  if(val){
+    val.style.visibility=(!isGrant && sel.value==='remainder')?'hidden':'visible';
+    if(isGrant && (!val.value || parseFloat(val.value)===0)) val.value=GRANT_DEFAULT;
+  }
+  if(vlabel) vlabel.textContent=(isGrant||sel.value==='fixed')?'Amount (£)':'Value';
+}
+document.querySelectorAll('form[data-stagerow]').forEach(f=>syncType(f));
+
 function save(f){
+  syncType(f);
   setSaved('busy');const n=++seq;
-  fetch(f.action,{method:'POST',body:new FormData(f),headers:{'X-Proposals-Ajax':'1'}})
+  fetch(f.action,{method:'POST',body:new FormData(f),headers:{'X-SHS-Ajax':'1'}})
     .then(r=>r.ok?r.json():Promise.reject(r.status))
     .then(j=>{if(n!==seq)return;
       if(j&&j.ok){
-        const amts=document.querySelectorAll('span.amt');
-        (j.amounts||[]).forEach((a,i)=>{if(amts[i])amts[i].textContent=a;});
-        const t=document.getElementById('iSched');if(t&&j.total)t.textContent=j.total;
         const chip=document.getElementById('warnChip'),txt=document.getElementById('warnText');
         if(chip){chip.hidden=!j.warning;if(txt)txt.textContent=j.warning||'';}
       }
       setSaved('ok');})
     .catch(()=>{if(n===seq)setSaved('err');});
 }
+
 document.querySelectorAll('form[data-autosave]').forEach(f=>{
   f.addEventListener('submit',e=>{
     var fa=(e.submitter&&e.submitter.formAction)||'';
-    if(/\/(delete|move|add)$/.test(fa))return;
+    if(/\/(delete|move|add)$/.test(fa))return;  // let native (non-ajax) actions through
     e.preventDefault();
   });
   f.addEventListener('change',()=>{clearTimeout(timers.get(f));
     timers.set(f,setTimeout(()=>save(f),350));});
+  f.addEventListener('input',()=>{clearTimeout(timers.get(f));
+    timers.set(f,setTimeout(()=>save(f),700));});
 });
-document.querySelectorAll('select.ctype').forEach(s=>{
-  s.addEventListener('change',()=>{const v=s.closest('form')?s.closest('form').querySelector('.cval'):null;
-    if(v)v.style.visibility=(s.value==='remainder')?'hidden':'visible';});
+
+// dropdown changes update the hidden fields immediately (so a native Add/Move POST
+// carries the correct calc_type + is_grant even before any debounce fires)
+document.querySelectorAll('[data-ui-type]').forEach(s=>{
+  s.addEventListener('change',()=>syncType(s.closest('form')));
 });
+// ensure hidden fields are correct at the moment any stage form is submitted
+document.querySelectorAll('form[data-stagerow]').forEach(f=>{
+  f.addEventListener('submit',()=>syncType(f));
+});
+
 document.addEventListener('click',function(e){
   const b=e.target.closest('button.iconbtn.del');
   if(!b){

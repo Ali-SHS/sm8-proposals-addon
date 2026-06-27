@@ -146,6 +146,16 @@ def register(app):
     app.register_blueprint(bp)
     import schedule_routes
     schedule_routes.register(app)
+    import intake_routes
+    intake_routes.register(app)
+    import autoquote_routes
+    autoquote_routes.register(app)
+    import jobsheet_webhook_routes
+    jobsheet_webhook_routes.register(app)
+    import textitems_routes
+    textitems_routes.register(app)
+    import supplieremail_routes
+    supplieremail_routes.register(app)
 
     @app.errorhandler(404)
     def _branded_404(e):

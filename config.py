@@ -85,7 +85,12 @@ COMPANY = {
     ],
     'company_number': os.environ.get('PROPOSALS_COMPANY_NUMBER', '00000000'),
     'vat_number': os.environ.get('PROPOSALS_COMPANY_VAT_NUMBER', 'GB000000000'),
+    'sort_code': os.environ.get('PROPOSALS_COMPANY_SORT_CODE', '00-00-00'),
+    'account_number': os.environ.get('PROPOSALS_COMPANY_ACCOUNT_NUMBER', '00000000'),
 }
+
+# Optional key gating the lightweight mobile dashboard (mobile_dash.py). Empty = disabled.
+DASH_KEY = os.environ.get('PROPOSALS_DASH_KEY', '')
 
 DB = {
     'host': os.environ.get('PGHOST', '127.0.0.1'),

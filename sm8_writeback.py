@@ -1,5 +1,4 @@
 """ServiceM8 write-back: billing lines, PDF attachment, audit note, status."""
-import os
 import sys
 import urllib.request
 
@@ -8,9 +7,7 @@ import config
 sys.path.insert(0, config.SM8_LIB)
 from sm8_api import SM8API  # noqa: E402
 
-# Optional ServiceM8 staff UUID to attribute write-backs to. Empty by
-# default; set PROPOSALS_SM8_STAFF_UUID to your own staff UUID if needed.
-STAFF_UUID = os.environ.get('PROPOSALS_SM8_STAFF_UUID', '')
+ALI_STAFF = '72da79ea-0f58-4066-988b-2044d7b71eeb'
 ATTACH_FILE_URL = 'https://api.servicem8.com/api_1.0/Attachment/{uuid}.file'
 
 

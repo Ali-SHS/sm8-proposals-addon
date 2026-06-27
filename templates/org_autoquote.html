@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Auto-quote settings — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ h1{font-size:17px;margin:0} h2{font-size:15px;margin:0 0 12px}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff} .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:840px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+ label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:0 0 5px}
+ input[type=number],input[type=text],select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:14.5px;background:#fff;color:var(--ink)}
+ .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+ .frow{margin-bottom:14px}
+ .chk{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink)}
+ .chk input{width:auto}
+ .note{background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+ .saved{background:#e8f5ee;border:1px solid #bfe3cd;color:#155e35;border-radius:10px;padding:11px 14px;font-weight:700;margin-bottom:14px}
+ table{width:100%;border-collapse:collapse} th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13.5px;vertical-align:middle}
+ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+ .muted{color:var(--muted);font-size:12.5px}
+ .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+ /* grouped sub-sections inside the global form */
+ fieldset.sect{border:1px solid var(--line);border-radius:10px;padding:14px 16px 4px;margin:0 0 14px}
+ fieldset.sect legend{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--brand);padding:0 6px}
+ fieldset.sect .subhint{font-size:12.5px;color:var(--muted);margin:-4px 0 12px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+{% macro levelopts(sel, inherit=False) %}
+  {% if inherit %}<option value="" {{ 'selected' if not sel }}>Inherit global</option>{% endif %}
+  <option value="off"       {{ 'selected' if sel=='off' }}>Off (don't auto-quote)</option>
+  <option value="draft"     {{ 'selected' if sel=='draft' }}>Draft only (no emails)</option>
+  <option value="draft_rfq" {{ 'selected' if sel=='draft_rfq' }}>Draft + prepare supplier email</option>
+  <option value="full"      {{ 'selected' if sel=='full' }}>Fully automated (draft + send supplier email)</option>
+{% endmacro %}
+<header class="shell">
+  <a class="btn ghost" href="/sm8/addon?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Back to proposals</a>
+    <a class="btn ghost" href="/sm8/addon/org/settings?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Settings</a>
+  <h1>Settings — Auto-quote</h1>
+</header>
+
+<div class="wrap">
+  {% if saved %}<div class="saved">✓ Saved.</div>{% endif %}
+  <div class="note">Auto-quote turns a finished ServiceM8 form into a draft proposal. It's
+    <b>form-driven</b>: your <b>Triggers</b> watch any form's fields (not just the Job Sheet) and,
+    when they match, build a quote on a template. Set the <b>global defaults</b> below, tick which
+    <b>templates</b> can be auto-quoted, and add <b>triggers</b> for each situation. <b>Automation
+    level</b> decides how far each one runs on its own.</div>
+
+  <!-- GLOBAL DEFAULTS -->
+  <form method="post" action="/sm8/addon/org/autoquote/global" class="card">
+    {{ ctx() }}
+    <h2>Global defaults</h2>
+
+    <fieldset class="sect">
+      <legend>Scope &amp; triggers</legend>
+      <div class="subhint">When auto-quote runs and, for the built-in Job Sheet path, which flags fire it.</div>
+      <div class="frow"><label class="chk"><input type="checkbox" name="enabled" {{ 'checked' if g.enabled }}> Auto-quote master switch (off = nothing is auto-quoted)</label></div>
+      <div class="frow" style="max-width:420px"><label>Default automation level</label><select name="automation_level">{{ levelopts(g.automation_level) }}</select></div>
+      <div class="frow"><label>Trigger on these Job Sheet flags</label>
+        <div style="display:flex;gap:18px;flex-wrap:wrap">
+          {% set tf = (g.trigger_flags or '').split(',') %}
+          <label class="chk"><input type="checkbox" name="trigger_flags" value="quote_req" {{ 'checked' if 'quote_req' in tf }}> Quote Req</label>
+          <label class="chk"><input type="checkbox" name="trigger_flags" value="parts_required" {{ 'checked' if 'parts_required' in tf }}> Parts Required</label>
+          <label class="chk"><input type="checkbox" name="trigger_flags" value="work_still_required" {{ 'checked' if 'work_still_required' in tf }}> Work Still Required</label>
+        </div>
+        <div class="muted" style="margin-top:6px">These power the default Job Sheet path. For other forms, use the <b>Triggers</b> below.</div>
+      </div>
+      <div class="frow"><label class="chk"><input type="checkbox" name="new_wo_on_completed" {{ 'checked' if g.new_wo_on_completed }}> Completed job → create a new Work Order and quote on it</label></div>
+    </fieldset>
+
+    <fieldset class="sect">
+      <legend>Pricing</legend>
+      <div class="grid">
+        <div class="frow"><label>Default parts margin %</label><input type="number" step="0.1" name="parts_margin_pct" value="{{ g.parts_margin_pct }}"></div>
+        <div class="frow"><label>Quote valid for (days)</label><input type="number" name="valid_until_days" value="{{ g.valid_until_days }}"></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="sect">
+      <legend>Supplier price requests</legend>
+      <div class="subhint">Where draft RFQs go and which template they use.</div>
+      <div class="grid">
+        <div class="frow"><label>Supplier for price requests</label><select name="rfq_supplier_id">
+          {% for s in suppliers %}<option value="{{ s.id }}" {{ 'selected' if g.rfq_supplier_id==s.id }}>{{ s.name }}{% if not s.email %} (no email){% endif %}</option>{% endfor %}
+        </select></div>
+        <div class="frow"><label>Supplier email template</label><select name="rfq_email_template">
+          <option value="price" {{ 'selected' if g.rfq_email_template=='price' }}>SHS editable price-request</option>
+          {% for key,label,uuid in rfq_templates %}{% if key!='price' %}<option value="{{ key }}" {{ 'selected' if g.rfq_email_template==key }}>SM8: {{ label }}</option>{% endif %}{% endfor %}
+        </select></div>
+      </div>
+      <div class="frow"><label class="chk"><input type="checkbox" name="notify_admin" {{ 'checked' if g.notify_admin }}> Email admin when parts can't be identified</label></div>
+    </fieldset>
+
+    <fieldset class="sect">
+      <legend>Parts handling</legend>
+      <div class="frow"><label class="chk"><input type="checkbox" name="trust_websearch" {{ 'checked' if g.trust_websearch }}> Trust web-search part numbers found at City Plumbing / DHS (else provisional)</label></div>
+      <div class="frow"><label class="chk"><input type="checkbox" name="add_parts_to_db" {{ 'checked' if g.add_parts_to_db }}> Add confirmed parts to the materials database</label></div>
+    </fieldset>
+
+    <div class="actions"><button class="btn add" type="submit">Save global defaults</button></div>
+  </form>
+
+  <!-- PER-TEMPLATE -->
+  <div class="card">
+    <h2>Templates</h2>
+    <p class="muted">Tick a template to use it for auto-quote. Leave a field blank/Inherit to use the global default.</p>
+    <table>
+      <tr><th>Template</th><th>Use</th><th>Automation level</th><th>Parts margin %</th><th></th></tr>
+      {% for t in tpls %}
+      <tr>
+        <form method="post" action="/sm8/addon/org/autoquote/template">
+          {{ ctx() }}<input type="hidden" name="template_id" value="{{ t.id }}">
+          <td><b>{{ t.name }}</b></td>
+          <td><input type="checkbox" name="enabled" {{ 'checked' if t.enabled }}></td>
+          <td><select name="automation_level">{{ levelopts(t.level, inherit=True) }}</select></td>
+          <td><input type="number" step="0.1" name="parts_margin_pct" value="{{ t.margin if t.margin is not none else '' }}" placeholder="inherit"></td>
+          <td><button class="btn ghost" type="submit">Save</button></td>
+        </form>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  <!-- TRIGGERS -->
+  <div class="card">
+    <h2>Triggers</h2>
+    <p class="muted">WHEN a job's form matches a rule → DO build on a template at an automation level.
+      Each trigger works off <b>any ServiceM8 form's</b> fields. The highest-priority (lowest number) match wins.</p>
+    <table>
+      <tr><th>Pri</th><th>Trigger</th><th>When (form fields)</th><th>→ Template</th><th>Level</th><th>On</th><th></th></tr>
+      {% for t in triggers %}
+      <tr>
+        <td>{{ t.priority }}</td>
+        <td><b>{{ t.name }}</b></td>
+        <td class="muted">{{ t.when }}</td>
+        <td>{{ t.template_name }}</td>
+        <td>{{ t.level }}</td>
+        <td>{{ '✓' if t.enabled else '—' }}</td>
+        <td><a class="btn ghost" href="/sm8/addon/org/autoquote/trigger/{{ t.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+    <div class="actions"><a class="btn add" href="/sm8/addon/org/autoquote/trigger/0?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">+ Add trigger</a></div>
+  </div>
+
+</div>
+</body></html>

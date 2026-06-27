@@ -58,7 +58,7 @@ def always_include_items():
 _KIND_SECTION = {'equipment': 'Appliances', 'labour': 'Labour', 'part': 'Materials'}
 
 
-def as_line(item, qty=1, vat_rate=None):
+def as_line(item, qty=1, vat_rate=None, margin=None):
     """A quote line item dict LINKED to a catalog item (inherits cost+price).
     Items with cost but no standing sell price get one derived at the item's
     default margin (falling back to the company default)."""
@@ -66,8 +66,8 @@ def as_line(item, qty=1, vat_rate=None):
     import models
     price = _d(item['price'])
     if price == 0 and _d(item['cost']) > 0:
-        margin = item.get('default_margin_pct') or config.DEFAULT_MARGIN_PCT
-        price = models.price_from_margin(item['cost'], margin) or _d(item['cost'])
+        m = margin if margin is not None else (item.get('default_margin_pct') or config.DEFAULT_MARGIN_PCT)
+        price = models.price_from_margin(item['cost'], m) or _d(item['cost'])
     return {
         'item_type': 'price',
         'heading': item['name'],
@@ -241,3 +241,194 @@ def seed_packs_from_code():
                            VALUES (%s,%s,%s,%s,1,true)""",
                         (ap[0], so, mp[0], mp[1]))
     return created
+
+
+# ---------------------------------------------------------------------------
+# Price Items management (Quotient-style "Price Items" tab) — CRUD over the
+# same catalog_item table. List / create / update / archive / duplicate /
+# delete, plus an approximate "where used" count. Kept self-contained so the
+# settings UI (priceitems_routes.py) is the only caller.
+# ---------------------------------------------------------------------------
+
+# Only these keys may be written by update_item (allow-list guards the dynamic
+# UPDATE). Value = cast applied to the incoming form value.
+_TEXT = lambda v: (str(v).strip() or None)
+_NUM = lambda v: _d(v)
+_BOOL = lambda v: str(v).lower() in ('on', '1', 'true', 'yes')
+
+_UPDATE_FIELDS = {
+    'name': lambda v: (str(v).strip() or 'Untitled'),
+    'description': _TEXT,
+    'item_code': _TEXT,
+    'account_category': _TEXT,
+    'kind': lambda v: (str(v).strip() or 'part'),
+    'cost': _NUM,
+    'price': _NUM,
+    'default_margin_pct': lambda v: (_d(v) if str(v).strip() != '' else None),
+    'vat_rate': _NUM,
+    'default_qty': lambda v: (_d(v) if str(v).strip() != '' else None),
+    'always_include': _BOOL,
+}
+
+
+def list_items(q=None, archived=False):
+    """Price items for the management list: active = not archived, optional
+    case-insensitive match on name/description/item_code, name-ordered."""
+    sql = "SELECT * FROM catalog_item WHERE active = %s"
+    params = [not archived]
+    term = (q or '').strip()
+    if term:
+        sql += (" AND (lower(coalesce(name,'')) LIKE %s"
+                " OR lower(coalesce(description,'')) LIKE %s"
+                " OR lower(coalesce(item_code,'')) LIKE %s)")
+        like = f'%{term.lower()}%'
+        params += [like, like, like]
+    sql += " ORDER BY lower(name)"
+    with db.cursor() as cur:
+        cur.execute(sql, params)
+        return [dict(r) for r in cur.fetchall()]
+
+
+def create_item(name='New price item'):
+    """Insert a minimal active price item; return its id."""
+    with db.get_conn() as c, c.cursor() as cur:
+        cur.execute(
+            """INSERT INTO catalog_item (kind, name, active, vat_rate, cost, price, updated_at)
+               VALUES ('part', %s, true, 20, 0, 0, now()) RETURNING id""",
+            (name or 'New price item',))
+        return cur.fetchone()[0]
+
+
+def update_item(item_id, fields):
+    """Update only the allow-listed keys present in `fields`; always bumps
+    updated_at. Returns True if a row was touched."""
+    sets, params = [], []
+    for key, cast in _UPDATE_FIELDS.items():
+        if key in fields:
+            sets.append(f'{key}=%s')
+            params.append(cast(fields[key]))
+    sets.append('updated_at=now()')
+    params.append(item_id)
+    with db.get_conn() as c, c.cursor() as cur:
+        cur.execute(f"UPDATE catalog_item SET {', '.join(sets)} WHERE id=%s", params)
+        return cur.rowcount > 0
+
+
+def set_active(item_id, active_bool):
+    """Archive (active=false) / unarchive (active=true) a price item."""
+    with db.get_conn() as c, c.cursor() as cur:
+        cur.execute("UPDATE catalog_item SET active=%s, updated_at=now() WHERE id=%s",
+                    (bool(active_bool), item_id))
+        return cur.rowcount > 0
+
+
+def duplicate_item(item_id):
+    """Copy a price item ("… (copy)", active, no SM8 link). Returns new id or None."""
+    with db.get_conn() as c, c.cursor() as cur:
+        cur.execute(
+            """INSERT INTO catalog_item
+                   (kind, name, description, item_code, cost, price,
+                    default_margin_pct, vat_rate, always_include, range_name,
+                    account_category, default_qty, sm8_material_uuid, active, updated_at)
+               SELECT kind, name || ' (copy)', description, item_code, cost, price,
+                      default_margin_pct, vat_rate, always_include, range_name,
+                      account_category, default_qty, NULL, true, now()
+               FROM catalog_item WHERE id=%s
+               RETURNING id""",
+            (item_id,))
+        row = cur.fetchone()
+        return row[0] if row else None
+
+
+def delete_item(item_id):
+    """Hard-delete a price item. Returns True if a row was removed."""
+    with db.get_conn() as c, c.cursor() as cur:
+        cur.execute("DELETE FROM catalog_item WHERE id=%s", (item_id,))
+        return cur.rowcount > 0
+
+
+def usage_count(item):
+    """Approximate "where used": number of DISTINCT proposals + templates whose
+    line items reference this catalog item by item_code OR sm8_material_uuid.
+    Best-effort and cheap; never raises (returns 0 on any error)."""
+    code = (item.get('item_code') or '').strip() or None
+    uuid = (item.get('sm8_material_uuid') or '').strip() or None
+    if not code and not uuid:
+        return 0
+    try:
+        with db.cursor() as cur:
+            # Distinct proposals with a matching line item.
+            cur.execute(
+                """SELECT count(DISTINCT pv.proposal_id)
+                     FROM proposal_item pi
+                     JOIN proposal_version pv ON pv.id = pi.version_id
+                    WHERE (%s IS NOT NULL AND pi.item_code = %s)
+                       OR (%s IS NOT NULL AND pi.sm8_material_uuid = %s)""",
+                (code, code, uuid, uuid))
+            n_prop = cur.fetchone()['count'] or 0
+            # Distinct org templates with a matching line item (templates store
+            # item_code only, no sm8_material_uuid column).
+            cur.execute(
+                """SELECT count(DISTINCT template_id)
+                     FROM org_proposal_template_item
+                    WHERE %s IS NOT NULL AND item_code = %s""",
+                (code, code))
+            n_tpl = cur.fetchone()['count'] or 0
+        return int(n_prop) + int(n_tpl)
+    except Exception:
+        return 0
+
+
+# ---------------------------------------------------------------------------
+# Repair/parts auto-quote support: make sure an identified part (ideally with
+# its manufacturer part number) exists in the materials DB, so the proposals
+# supplier-email sender can quote it with a part number. Search by part number
+# first, then name; back-fill a missing part number onto an existing item;
+# otherwise insert a new structured 'part' item.
+# ---------------------------------------------------------------------------
+
+def find_or_create_part(description, part_number=None, manufacturer=None, context=None):
+    """Return (item_dict, created_bool, code_added_bool) for a repair part.
+
+    Part-number-first, and deliberately conservative: a located/confirmed part
+    number is NEVER discarded by a fuzzy name match. So:
+      - exact item_code match wins;
+      - else, if we HAVE a part number, create a new 'part' item carrying it
+        (don't risk matching a similarly-named but different item);
+      - only when we have NO number do we fall back to a name match, else create.
+    New items are left at cost/price 0 — pricing stays a human/Odoo decision, but
+    the part (and its number) is now reusable and quotable."""
+    code = (part_number or '').strip() or None
+    name = ' '.join(filter(None, [(manufacturer or '').strip(),
+                                  (description or '').strip()])) or 'Part'
+
+    if code:
+        with db.cursor() as cur:
+            cur.execute("SELECT * FROM catalog_item WHERE active "
+                        "AND lower(coalesce(item_code,''))=lower(%s) LIMIT 1", (code,))
+            row = cur.fetchone()
+        if row:
+            return dict(row), False, False
+        # We have a part number but it isn't in the catalogue yet — create it WITH
+        # the number rather than fuzzy-matching to a similarly named item.
+        with db.get_conn() as c, c.cursor() as cur:
+            cur.execute(
+                """INSERT INTO catalog_item (kind, name, description, item_code,
+                       cost, price, vat_rate, active, updated_at)
+                   VALUES ('part', %s, %s, %s, 0, 0, 20, true, now()) RETURNING id""",
+                (name, context, code))
+            new_id = cur.fetchone()[0]
+        return dict(get(new_id)), True, True
+
+    hits = search(name, limit=1, kinds=['part'])
+    if hits:
+        return dict(hits[0]), False, False
+
+    with db.get_conn() as c, c.cursor() as cur:
+        cur.execute(
+            """INSERT INTO catalog_item (kind, name, description, item_code,
+                   cost, price, vat_rate, active, updated_at)
+               VALUES ('part', %s, %s, NULL, 0, 0, 20, true, now()) RETURNING id""",
+            (name, context))
+        new_id = cur.fetchone()[0]
+    return dict(get(new_id)), True, False

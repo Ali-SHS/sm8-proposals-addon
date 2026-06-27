@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Daily scheduled-payment sweep for the Proposals add-on.
+"""Daily scheduled-payment sweep for the SHS Proposals add-on.
 
 Finds payment stages on accepted quotes that have fallen due (based on the
 ServiceM8 diary dates) and, when the global master switch is ON and the stage is

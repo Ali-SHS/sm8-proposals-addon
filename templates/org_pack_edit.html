@@ -3,10 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Edit pack — Proposals</title>
+<title>Edit pack — SHS Proposals</title>
 <script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
 <script>
- var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+ var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {}
 </script>
 <style>
  :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
@@ -50,7 +50,8 @@
    box-shadow:0 8px 24px rgba(0,0,0,.12);width:360px;max-height:280px;overflow-y:auto}
  .menu .mi{padding:7px 8px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f3f7}
  .menu .mi:hover{background:#eef1f5}
-</style></head>
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
 <body>
 {% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
 {% set ppr = preview|sum(attribute='unit_price') %}
@@ -58,8 +59,8 @@
 
 <header class="shell">
   <div style="display:flex;align-items:center;gap:12px">
-    <a class="btn ghost" href="/sm8/addon/org/packs?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← All packs</a>
-    <h1>Edit pack</h1>
+    <a class="btn ghost" href="/sm8/addon/org/packs?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Packs</a>
+    <h1>Edit price item</h1>
     <span id="savedInd" class="saved">saved</span>
   </div>
   <div style="text-align:right">
@@ -126,8 +127,13 @@
         <div><label>As its own lines</label><input type="checkbox" name="as_section" {% if m.as_section %}checked{% endif %}></div>
         {% else %}
         <div class="mh"><label>Item{% if m.item_code %} · {{ m.item_code }}{% endif %}</label><input name="heading" value="{{ m.heading or m.ci_name }}" style="width:100%"></div>
-        <div><label>Qty{% if pack.unit=='per_metre' %} /m{% endif %}</label><input name="qty" value="{{ m.qty|qty }}" style="width:70px"></div>
-        <div><label>Stock len</label><input name="stock_length" value="{{ m.stock_length|qty if m.stock_length is not none else '' }}" style="width:70px" placeholder="—"></div>
+        <div><label>Qty</label><input name="qty" value="{{ m.qty|qty }}" style="width:64px"></div>
+        {% if pack.unit=='per_metre' %}<div><label>Scale</label><select name="scale_mode" style="width:118px">
+          <option value="per_metre"{% if (m.scale_mode or 'per_metre')=='per_metre' %} selected{% endif %}>Per metre</option>
+          <option value="per_interval"{% if m.scale_mode=='per_interval' %} selected{% endif %}>One per N m</option>
+          <option value="fixed"{% if m.scale_mode=='fixed' %} selected{% endif %}>Fixed (1-off)</option>
+        </select></div>{% endif %}
+        <div><label>{% if pack.unit=='per_metre' %}Per N m / stock{% else %}Stock len{% endif %}</label><input name="stock_length" value="{{ m.stock_length|qty if m.stock_length is not none else '' }}" style="width:64px" placeholder="—"></div>
         <div><label>Margin %</label><input name="margin_pct" value="{{ m.margin_pct|qty if m.margin_pct is not none else '' }}" style="width:70px" placeholder="def"></div>
         <div><label>Swap group</label><input name="swap_group" value="{{ m.swap_group or '' }}" style="width:100px" placeholder="—"></div>
         <div class="live">{% if m.live_cost is defined %}cost £{{ '%.2f'|format(m.live_cost) }} · <b>£{{ '%.2f'|format(m.live_price) }}</b>{% endif %}</div>
@@ -148,12 +154,12 @@
         <div style="flex:1;min-width:220px"><label>Add a material (search the catalogue)</label>
           <input id="catSearch" autocomplete="off" placeholder="Type a part name or code…" style="width:100%"></div>
         <input type="hidden" name="heading" id="catHeading">
-        <div><label>Qty{% if pack.unit=='per_metre' %} /m{% endif %}</label><input name="qty" value="1" style="width:70px"></div>
+        <div><label>Qty</label><input name="qty" value="1" style="width:70px"></div>
         <div><label>Stock len</label><input name="stock_length" style="width:70px" placeholder="—"></div>
         <div><label>Swap group</label><input name="swap_group" style="width:110px" placeholder="—"></div>
         <button class="btn add" type="submit" id="addMatBtn" disabled>Add item</button>
       </form>
-      <div class="hint">Stock length rounds the ordered quantity UP to whole units (e.g. 3 = copper pipe in 3 m lengths).
+      <div class="hint"><b>Scale</b> sets how each item grows with the run length: <b>Per metre</b> = qty × metres; <b>One per N m</b> = one unit every N metres (the "Per N m" box), rounded up — e.g. a 2 m trunking length, a coupling per length, or a bend every 6 m; <b>Fixed</b> = always that qty (a one-off, e.g. a wall cover). For "Per N m" and per-metre stock items, the box is the unit length to round up to (e.g. 3 = copper pipe in 3 m lengths).
         Swap group lets the engineer swap this item for an alternative on the quote (e.g. <code>ashp</code>, <code>copper-pipe</code>).</div>
 
       {% if other_packs %}
@@ -194,13 +200,13 @@
   if(pm)pm.addEventListener('change',function(){fw.style.display=pm.value==='flat_rate'?'':'none';});
 })();
 
-// autosave (X-Proposals-Ajax) — refresh the live pack price
+// autosave (X-SHS-Ajax) — refresh the live pack price
 var ind=document.getElementById('savedInd');
 function setSaved(s){if(!ind)return;ind.className='saved '+(s||'');ind.textContent=s==='busy'?'saving…':s==='err'?'save failed':'saved';}
 function save(form){
   setSaved('busy');
   var fd=new FormData(form);
-  fetch(form.action,{method:'POST',headers:{'X-Proposals-Ajax':'1'},body:new URLSearchParams(fd)})
+  fetch(form.action,{method:'POST',headers:{'X-SHS-Ajax':'1'},body:new URLSearchParams(fd)})
     .then(function(r){return r.json();}).then(function(j){
       if(j&&j.ok){var t=document.getElementById('ptot'),c=document.getElementById('pcost');
         if(t&&j.sell)t.textContent=j.sell; if(c&&j.cost)c.textContent=j.cost; setSaved('ok');}

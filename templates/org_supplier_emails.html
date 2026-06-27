@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Supplier email templates — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ h1{font-size:17px;margin:0}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff} .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)} .btn.mini{padding:5px 11px;font-size:12.5px}
+ .wrap{max-width:860px;margin:0 auto;padding:18px}
+ .note{background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+ .modehead{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:20px 4px 8px}
+ .row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:8px}
+ .pill{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;background:#e8f5ee;color:var(--brand);margin-left:8px}
+ .acts{display:flex;gap:8px;align-items:center}
+ select,input[type=text]{padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% set cq = '?s=' ~ carry.s ~ '&job=' ~ carry.job ~ '&job_uuid=' ~ carry.job_uuid %}
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+<header class="shell">
+  <a class="btn ghost" href="/sm8/addon{{ cq }}">← Back to proposals</a>
+  <a class="btn ghost" href="/sm8/addon/org/settings{{ cq }}">← Settings</a>
+  <h1>Supplier email templates</h1>
+</header>
+<div class="wrap">
+  <div class="note">Templates for emailing merchants — a <b>price request</b> (used by the auto-quote) and parts
+    <b>orders</b> (branch collection / delivery to office / delivery to site). Use merge tags
+    <code>{job}</code> <code>{appliance}</code> <code>{phone}</code> <code>{company}</code> <code>{supplier}</code>
+    <code>{site_address}</code> <code>{office_address}</code> and <code>{materials}</code> (the parts table).
+    The ★ default of each mode is the one used automatically.</div>
+
+  <form method="post" action="/sm8/addon/org/supplier-emails/new" class="row" style="background:#f6f8fa">
+    {{ ctx() }}
+    <div style="display:flex;gap:10px;align-items:center">
+      <input type="text" name="name" placeholder="New template name" required style="min-width:220px">
+      <select name="mode">{% for m,label in modes %}<option value="{{ m }}">{{ label }}</option>{% endfor %}</select>
+    </div>
+    <button class="btn add" type="submit">+ New template</button>
+  </form>
+
+  {% for m, label in modes %}
+  <div class="modehead">{{ label }}</div>
+  {% for t in by_mode.get(m, []) %}
+  <div class="row">
+    <div><b>{{ t.name }}</b>{% if t.is_default %}<span class="pill">★ default</span>{% endif %}{% if not t.active %}<span class="pill" style="background:#eee;color:#999">off</span>{% endif %}</div>
+    <div class="acts">
+      {% if not t.is_default %}
+      <form method="post" action="/sm8/addon/org/supplier-emails/default" style="margin:0">{{ ctx() }}<input type="hidden" name="tid" value="{{ t.id }}"><button class="btn ghost mini" type="submit">Make default</button></form>
+      {% endif %}
+      <a class="btn ghost mini" href="/sm8/addon/org/supplier-emails/{{ t.id }}{{ cq }}">Edit</a>
+      <form method="post" action="/sm8/addon/org/supplier-emails/delete" style="margin:0" onsubmit="return confirm('Delete this template?')">{{ ctx() }}<input type="hidden" name="tid" value="{{ t.id }}"><button class="btn ghost mini" type="submit" style="color:var(--red)">✕</button></form>
+    </div>
+  </div>
+  {% else %}
+  <div class="row" style="color:var(--muted)">No template for this mode yet.</div>
+  {% endfor %}
+  {% endfor %}
+</div>
+</body></html>

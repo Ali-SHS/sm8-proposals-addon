@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS proposal (
     valid_until     DATE,
     price_display   TEXT NOT NULL DEFAULT 'line',     -- line/subtotals/totals/hidden
     overall_discount_pct NUMERIC(5,2) NOT NULL DEFAULT 0,  -- whole-quote discount
+    is_template     BOOLEAN DEFAULT FALSE,            -- a reusable template's builder draft (no real job)
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -57,6 +58,8 @@ CREATE TABLE IF NOT EXISTS catalog_item (
     sm8_material_uuid TEXT UNIQUE,                     -- link to the SM8 price book
     active          BOOLEAN NOT NULL DEFAULT true,
     use_count       INTEGER NOT NULL DEFAULT 0,        -- 6-month SM8 usage (ranking)
+    account_category TEXT,                             -- Quotient account/category (e.g. Sales)
+    default_qty     NUMERIC(12,2),                     -- Quotient default quantity
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_catalog_name ON catalog_item (lower(name));
@@ -193,6 +196,7 @@ CREATE TABLE IF NOT EXISTS org_proposal_template (
     title           TEXT,                              -- default quote title (tags allowed)
     price_display   TEXT NOT NULL DEFAULT 'line',
     schedule_template_id BIGINT REFERENCES schedule_template(id) ON DELETE SET NULL,
+    builder_pid     BIGINT,                            -- the template's editable builder draft (proposal.is_template)
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS org_proposal_template_item (
@@ -281,6 +285,16 @@ ALTER TABLE catalog_pack_member ADD COLUMN IF NOT EXISTS swap_group    TEXT;
 ALTER TABLE catalog_pack_member ADD COLUMN IF NOT EXISTS child_pack_id BIGINT REFERENCES catalog_pack(id) ON DELETE SET NULL;
 ALTER TABLE catalog_pack_member ADD COLUMN IF NOT EXISTS margin_pct    NUMERIC(5,2);
 ALTER TABLE catalog_pack_member ADD COLUMN IF NOT EXISTS as_section    BOOLEAN NOT NULL DEFAULT false;
+-- Section grouping (Jade): a 'pricing' section can be shown to the customer as
+-- ONE combined block (heading + section description + one price), hiding the
+-- individual labour/materials lines. New sections default to combined; the
+-- per-section toggle lives in the builder. (Backfill below leaves pre-existing
+-- sections itemised so live quotes are untouched.)
+ALTER TABLE proposal_section ADD COLUMN IF NOT EXISTS bundle BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE proposal_section ADD COLUMN IF NOT EXISTS is_terms BOOLEAN NOT NULL DEFAULT false;
+-- Price Items (Quotient parity): account/category + default quantity.
+ALTER TABLE catalog_item ADD COLUMN IF NOT EXISTS account_category TEXT;
+ALTER TABLE catalog_item ADD COLUMN IF NOT EXISTS default_qty      NUMERIC(12,2);
 ALTER TABLE proposal_item_component ADD COLUMN IF NOT EXISTS catalog_item_id BIGINT REFERENCES catalog_item(id) ON DELETE SET NULL;
 ALTER TABLE proposal_item_component ADD COLUMN IF NOT EXISTS unit_cost    NUMERIC(12,2);
 ALTER TABLE proposal_item_component ADD COLUMN IF NOT EXISTS unit_price   NUMERIC(12,2);
@@ -366,3 +380,140 @@ ALTER TABLE payment_stage ADD COLUMN IF NOT EXISTS trigger_configured BOOLEAN NO
 
 ALTER TABLE proposal ADD COLUMN IF NOT EXISTS customer_address TEXT;
 ALTER TABLE proposal ADD COLUMN IF NOT EXISTS site_address TEXT;
+
+ALTER TABLE catalog_pack_member ADD COLUMN IF NOT EXISTS scale_mode TEXT NOT NULL DEFAULT 'per_metre';
+
+-- Per-section parts margin (global default -> template -> proposal section).
+-- Margin acts on materials/parts lines only; labour/text keep their own price.
+ALTER TABLE proposal_section      ADD COLUMN IF NOT EXISTS default_margin_pct numeric(5,2);
+ALTER TABLE org_proposal_template ADD COLUMN IF NOT EXISTS default_margin_pct numeric(5,2);
+-- global default lives in org_setting key 'default_parts_margin' (e.g. '30')
+
+-- Auto-quote settings: one row per template + a global defaults row (id 0).
+-- NULL columns inherit the global default. automation_level in
+-- (off|draft|draft_rfq|full).
+CREATE TABLE IF NOT EXISTS autoquote_settings (
+    template_id              BIGINT PRIMARY KEY,
+    enabled                  BOOLEAN,
+    automation_level         TEXT,
+    parts_margin_pct         NUMERIC(5,2),
+    trust_websearch          BOOLEAN,
+    add_parts_to_db          BOOLEAN,
+    new_wo_on_completed      BOOLEAN,
+    rfq_supplier_id          BIGINT,
+    rfq_email_template       TEXT,
+    customer_email_template  TEXT,
+    valid_until_days         INTEGER,
+    notify_admin             BOOLEAN,
+    trigger_flags            TEXT,
+    trigger_categories       TEXT,
+    updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Auto-quote triggers: editable WHEN→DO rules (first match by priority wins).
+CREATE TABLE IF NOT EXISTS autoquote_triggers (
+    id               BIGSERIAL PRIMARY KEY,
+    name             TEXT NOT NULL,
+    enabled          BOOLEAN NOT NULL DEFAULT true,
+    priority         INTEGER NOT NULL DEFAULT 100,
+    form_uuid        TEXT,
+    conditions       JSONB,
+    match_category   TEXT,
+    match_status     TEXT,
+    template_id      BIGINT,
+    automation_level TEXT,
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Marks how a proposal was created ('auto' = by the auto-quote); shown as a tag.
+ALTER TABLE proposal ADD COLUMN IF NOT EXISTS source TEXT;
+
+-- Human quote reference based on the SM8 job number: '14110', then '14110-2',
+-- '14110-3' for subsequent quotes on the same job. Shown instead of the raw int.
+ALTER TABLE proposal ADD COLUMN IF NOT EXISTS quote_ref TEXT;
+
+-- Reusable text blocks ("Text Items") to drop into quotes (like Price Items).
+CREATE TABLE IF NOT EXISTS text_item (
+    id          BIGSERIAL PRIMARY KEY,
+    heading     TEXT,
+    body        TEXT,
+    active      BOOLEAN NOT NULL DEFAULT true,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Files/pictures attached to a Text Item; copied onto the quote line on insert.
+CREATE TABLE IF NOT EXISTS text_item_file (
+    id           BIGSERIAL PRIMARY KEY,
+    text_item_id BIGINT NOT NULL REFERENCES text_item(id) ON DELETE CASCADE,
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    filename     TEXT NOT NULL,
+    mime         TEXT,
+    size_bytes   BIGINT NOT NULL DEFAULT 0,
+    stored_path  TEXT NOT NULL,
+    uploaded_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Editable supplier email templates (price request / parts order modes).
+CREATE TABLE IF NOT EXISTS supplier_email_template (
+    id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'price_request',
+    subject TEXT, body TEXT, active BOOLEAN NOT NULL DEFAULT true,
+    is_default BOOLEAN NOT NULL DEFAULT false, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+-- ── Per-template terms + attachments on terms blocks (2026-06) ──────────────
+-- Each editable org template carries its OWN set of standard-terms blocks,
+-- seeded once from the global standard_terms when the template is created and
+-- independent thereafter. Stored as JSON [{id, heading, body}, …]; NULL means
+-- "this template predates the feature — fall back to the global terms".
+ALTER TABLE org_proposal_template ADD COLUMN IF NOT EXISTS terms TEXT;
+
+-- Files/pictures attached to a terms block in the LIBRARY (global or a
+-- template's own). owner_template_id NULL = the global standard terms; a value
+-- = that template's terms. block_id is the terms block's stable uuid. Copied
+-- onto the quote (proposal_section_file) when a quote is created.
+CREATE TABLE IF NOT EXISTS terms_block_file (
+    id                 BIGSERIAL PRIMARY KEY,
+    owner_template_id  BIGINT REFERENCES org_proposal_template(id) ON DELETE CASCADE,
+    block_id           TEXT NOT NULL,                 -- terms block uuid
+    sort_order         INTEGER NOT NULL DEFAULT 0,
+    filename           TEXT NOT NULL,
+    mime               TEXT,
+    size_bytes         BIGINT NOT NULL DEFAULT 0,
+    stored_path        TEXT NOT NULL,
+    uploaded_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_termsfile_owner ON terms_block_file(owner_template_id, block_id);
+
+-- Files/pictures shown on a quote SECTION (mirrors proposal_item_file, which
+-- hangs off a line). Terms render as text sections, not item rows, so their
+-- attachments live here; copied from terms_block_file when the quote is built.
+CREATE TABLE IF NOT EXISTS proposal_section_file (
+    id           BIGSERIAL PRIMARY KEY,
+    section_id   BIGINT NOT NULL REFERENCES proposal_section(id) ON DELETE CASCADE,
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    filename     TEXT NOT NULL,
+    mime         TEXT,
+    size_bytes   BIGINT NOT NULL DEFAULT 0,
+    stored_path  TEXT NOT NULL,
+    uploaded_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_sectionfile_section ON proposal_section_file(section_id);
+
+-- Auto-quote feedback / learning loop (CAPTURE-ONLY). Records the as-drafted
+-- snapshot of each auto-quote ('original') and the human-finalised snapshot at
+-- send/accept ('final'), with a computed diff. Feeds price-learning into the
+-- catalogue and few-shot examples into the auto-quote prompt. See
+-- autoquote/feedback.py. It never alters auto-quote output or send behaviour.
+CREATE TABLE IF NOT EXISTS autoquote_feedback (
+    id BIGSERIAL PRIMARY KEY,
+    proposal_id BIGINT,
+    sm8_job_number TEXT,
+    job_type TEXT,
+    phase TEXT NOT NULL,            -- 'original' | 'final'
+    trigger TEXT,                   -- 'sent' | 'accepted' (final only)
+    snapshot JSONB NOT NULL,
+    deltas JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_aqfb_proposal ON autoquote_feedback(proposal_id);
+
+ALTER TABLE proposal_version ADD COLUMN IF NOT EXISTS schedule_template_id BIGINT;

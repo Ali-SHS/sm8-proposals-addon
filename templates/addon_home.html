@@ -3,12 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Proposals — ServiceM8</title>
+<title>SHS Proposals — ServiceM8</title>
 <script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+
 <script>
  // Inside ServiceM8 the SDK lets us size the add-on window and offer a close
  // button; opened directly in a browser it has no parent and is harmless.
- var client; try { client = SMClient.init(); client.resizeWindow(1100, 700); } catch (e) {}
+ var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {}
 </script>
 <style>
  :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--brand:#1a7f37;--accent:#0e5a8a}
@@ -19,7 +20,7 @@
  .bar img{height:28px}
  .bar .ttl{font-weight:700;color:var(--accent)}
  .cog{position:relative;display:inline-block;margin-left:14px}
- .cog .cogbtn{font-weight:400;font-size:13px;color:var(--accent);text-decoration:none;cursor:pointer}
+ .cog .cogbtn{font-weight:600;font-size:15.5px;color:var(--accent);text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border:1px solid #cfd6df;border-radius:8px;background:#fff}
  .cog .cogmenu{display:none;position:absolute;top:24px;left:0;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 22px rgba(0,0,0,.13);min-width:190px;z-index:60;padding:5px}
  .cog .cogmenu.open{display:block}
  .cog .cogmenu a{display:block;padding:9px 13px;font-size:13px;color:var(--ink);text-decoration:none;border-radius:6px;font-weight:400}
@@ -37,10 +38,16 @@
  .b-draft{background:#eef0f2;color:#555}.b-viewed{background:#e7f0fb;color:#0e5a8a}
  .b-accepted{background:#e8f5ee;color:var(--brand)}.b-sent{background:#fff3e0;color:#b26a00}
  .b-declined{background:#fde8e8;color:#b42318}.b-expired{background:#eef0f2;color:#999}
+ .b-auto{background:#ece9fb;color:#5b3fc4}
  a.act{color:var(--accent);text-decoration:none;font-size:13.5px;margin-right:12px;white-space:nowrap}
  a.act:hover{text-decoration:underline}
  .act.ico{font-size:16px;margin-right:9px;text-decoration:none}
  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+ .jobbar{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;border-bottom:1px solid var(--line);padding-bottom:11px;margin-bottom:13px}
+ .jb-title{font-size:16px;font-weight:800;color:var(--ink)}
+ .newgrid{display:flex;gap:20px;flex-wrap:wrap}
+ .newcol{flex:1;min-width:250px}
+ .newcol label small{font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
  select{padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;min-width:200px}
  .btn{border:0;border-radius:9px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff}
@@ -64,16 +71,49 @@
  .err{background:#fde8e8;border:1px solid #f3c0c0;color:#b42318;border-radius:10px;padding:12px 14px;margin-bottom:16px}
  .empty{color:var(--muted);font-size:14px;padding:6px 0}
  .dev{font-size:11px;color:#b26a00;margin-top:8px}
+.tlink{color:#0e5a8a;text-decoration:none;font-weight:600}.tlink:hover{text-decoration:underline}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ @media(max-width:680px){
+   .wrap{padding:12px}
+   .bar{flex-wrap:wrap;gap:8px}
+   .bar img{height:24px}
+   .bar .ttl{font-size:14px}
+   .newgrid{gap:14px;flex-direction:column}
+   .newcol{width:100%}
+   .newcol{min-width:0;width:100%}
+   .row{gap:8px}
+   select{min-width:0}
+   input,select,textarea,button{font-size:16px}
+   .btn{padding:12px 18px}
+   /* proposals -> tidy stacked cards on phones */
+   .tscroll{overflow:visible}
+   .tscroll table{min-width:0;display:block}
+   .tscroll table tr:first-child{display:none}
+   .tscroll tr{display:block;border:1px solid var(--line);border-radius:11px;background:#fff;padding:11px 13px;margin-bottom:10px}
+   .tscroll td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:none;padding:5px 0;font-size:14px}
+   .tscroll td:before{content:attr(data-label);color:var(--muted);font-size:12px;font-weight:600}
+   .tscroll td.selcol{display:none}
+   .tscroll td.titlecell{padding:0 0 7px}
+   .tscroll td.titlecell:before{display:none}
+   .tscroll td.titlecell a{font-size:15.5px;font-weight:700;line-height:1.3}
+   .tscroll td:last-child{justify-content:flex-start;flex-wrap:wrap;gap:16px;border-top:1px solid var(--line);margin-top:7px;padding-top:11px}
+   .tscroll td:last-child:before{display:none}
+   .bulkbar{display:none}
+ }
 </style></head>
 <body>
 <div class="wrap">
   <div class="bar">
     <img src="/static/logo.png" alt="Company logo">
-    <span class="ttl">Proposals
+    <span class="ttl">SHS Proposals
       <span class="cog">
-        <a href="#" class="cogbtn" onclick="document.getElementById('cogmenu').classList.toggle('open');return false">⚙ Settings ▾</a>
+        <a class="cogbtn" href="/sm8/addon/org/settings?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">⚙ Settings</a>
         <div class="cogmenu" id="cogmenu">
           <a href="/sm8/addon/org/templates?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Quote templates</a>
+          <a href="/sm8/addon/org/packs?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Manage packs &amp; price items</a>
+          <a href="/sm8/addon/org/email?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Quote email template</a>
+          <a href="/sm8/addon/org/autoquote?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Auto-quote settings</a>
+          <a href="/sm8/addon/org/terms?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Standard terms</a>
           <a href="/sm8/addon/org/schedules?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">Payment schedules</a>
           <a href="/sm8/addon/payments?s={{ carry.s }}">Payment automation</a>
         </div>
@@ -87,69 +127,93 @@
 
   {% if created %}
   <div class="banner">
-    ✓ Created <b>Quote #{{ created.number }}</b> — {{ created.title }}.<br>
+    ✓ Created <b>Quote #{{ created.quote_ref or created.number }}</b> — {{ created.title }}.<br>
     <a href="{{ base_url }}/p/{{ created.public_token }}" target="_blank">Open customer page ↗</a> ·
-    <a href="{{ base_url }}/p/{{ created.public_token }}/preview.pdf" target="_blank">Preview PDF ↗</a>
+    <a href="{{ base_url }}/p/{{ created.public_token }}/preview.pdf" target="_blank" rel="noopener" rel="noopener">Preview PDF</a>
   </div>
   {% endif %}
 
   {% if job %}
-  <div class="card job">
-    <div class="meta" style="text-transform:uppercase;letter-spacing:.5px;font-size:11px;font-weight:700">ServiceM8 job</div>
-    <h1>Job #{{ job.number }} — {{ job.customer }}</h1>
-    <div class="meta">{% if job.description %}“{{ job.description }}”{% endif %}{% if job.email %} · {{ job.email }}{% endif %}</div>
-  </div>
-
   <div class="card new">
-    <h2>Start a new proposal</h2>
-    <form method="post" action="/sm8/addon/new">
-      <input type="hidden" name="s" value="{{ carry.s }}">
-      <input type="hidden" name="job" value="{{ carry.job }}">
-      <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
-      <div class="row">
-        <div>
-          <label>Template</label>
-          <select name="template" id="tplSel">
+    <div class="jobbar">
+      <div class="jb-title">Job #{{ job.number }} — {{ job.customer }}</div>
+      <div class="meta">{% if job.description %}“{{ job.description }}”{% endif %}{% if job.email %} · {{ job.email }}{% endif %}</div>
+    </div>
+    <div class="newgrid">
+      <form method="post" action="/sm8/addon/new" class="newcol" onsubmit="var b=this.querySelector('button[type=submit]');setTimeout(function(){b.disabled=true;b.textContent='Working…';},0);return true">
+        <input type="hidden" name="s" value="{{ carry.s }}">
+        <input type="hidden" name="job" value="{{ carry.job }}">
+        <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+        <label>Start a new proposal</label>
+        <div class="row">
+          <select name="template" id="tplSel" style="flex:1;min-width:0">
             {% if org_templates %}<optgroup label="Saved templates">
-              {% for t in org_templates %}<option value="db:{{ t.id }}">{{ t.name }} ({{ t.n_items }} items)</option>{% endfor %}
+              {% for t in org_templates %}<option value="db:{{ t.id }}">{{ t.name }}</option>{% endfor %}
             </optgroup>{% endif %}
-            <optgroup label="Built-in">
-              {% for key, t in templates.items() %}{% if key != 'blank' %}<option value="{{ key }}">{{ t.label }}</option>{% endif %}{% endfor %}
-            </optgroup>
-            <option disabled>──────────</option>
             <option value="blank">Empty quote</option>
             <option value="__manage">➕ Create / manage templates…</option>
           </select>
+          <button class="btn" type="submit">Create</button>
         </div>
-        <button class="btn" type="submit">Create proposal</button>
-      </div>
-    </form>
+      </form>
+      <form method="post" action="/sm8/addon/autoquote/job" enctype="multipart/form-data" class="newcol" onsubmit="var b=this.querySelector('button[type=submit]');setTimeout(function(){b.disabled=true;b.textContent='Working…';},0);return true">
+        <input type="hidden" name="s" value="{{ carry.s }}">
+        <input type="hidden" name="job" value="{{ carry.job }}">
+        <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+        <label>✨ Auto-quote this job <small>(scans the job sheet, notes &amp; photos — or upload a heat-loss PDF)</small></label>
+        <div class="row">
+          <input type="file" name="report" accept="application/pdf" style="flex:1;min-width:0;font-size:13px">
+          <button class="btn" type="submit">Auto-quote</button>
+        </div>
+      </form>
+    </div>
   </div>
+
+  {% if spruce_reports %}
+  <div class="card new">
+    <h2>📥 Spruce reports awaiting a quote</h2>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 8px">Captured from Spruce via Zapier.
+       Pick the report that matches <b>this job</b> and build a draft from it.</p>
+    {% for r in spruce_reports %}
+    <div class="row" style="justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:9px 0">
+      <div style="font-size:13px">{{ r.who }}{% if r.addr %} · {{ r.addr }}{% endif %}
+        <br><span style="color:var(--muted);font-size:11px">received {{ r.when }}</span></div>
+      <form method="post" action="/sm8/addon/autoquote/spruce/{{ r.id }}">
+        <input type="hidden" name="s" value="{{ carry.s }}">
+        <input type="hidden" name="job" value="{{ carry.job }}">
+        <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+        <button class="btn" type="submit">Build draft on this job →</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
 
   <div class="card">
     <h2>Proposals for this job</h2>
     {% if proposals %}
-    <table>
+    <div class="tscroll"><table>
       <tr><th class="selcol"></th><th>#</th><th>Title</th><th>Status</th><th>Updated</th><th>Valid until</th><th></th></tr>
       {% for p in proposals %}
       <tr>
         <td class="selcol">{% if p.status in ('draft', 'viewed') %}<input type="checkbox" class="selbox" form="bulkdel" name="proposal_id" value="{{ p.id }}" title="Select to delete">{% endif %}</td>
-        <td>{{ p.number }}</td>
-        <td>{{ p.title }}</td>
-        <td><span class="badge b-{{ p.status }}">{{ p.status }}</span></td>
-        <td style="white-space:nowrap">{{ p.updated_at|ukdate or '—' }}</td>
-        <td>{{ p.valid_until|ukdate or '—' }}</td>
+        <td data-label="Quote #">{{ p.quote_ref or p.number }}</td>
+        <td class="titlecell"><a class="tlink" href="/sm8/addon/edit/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}" title="Open / edit this quote">{{ p.title }}</a></td>
+        <td data-label="Status"><span class="badge b-{{ p.status }}">{{ p.status }}</span>{% if p.source == 'auto' %} <span class="badge b-auto" title="Created automatically by auto-quote">auto</span>{% endif %}</td>
+        <td data-label="Updated" style="white-space:nowrap">{{ p.updated_at|ukdate or '—' }}</td>
+        <td data-label="Valid until">{{ p.valid_until|ukdate or '—' }}</td>
         <td>
-          <a class="act ico" title="Build / edit" href="/sm8/addon/edit/{{ p.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">✎</a>
-          <a class="act ico" title="Open customer page" href="{{ base_url }}/p/{{ p.public_token }}" target="_blank">↗</a>
-          <a class="act" title="Preview PDF" href="{{ base_url }}/p/{{ p.public_token }}/preview.pdf" target="_blank">PDF</a>
-          <a class="act ico" title="Materials list (CSV)" href="{{ base_url }}/p/{{ p.public_token }}/materials.csv">⤓</a>
-          <form method="post" action="/sm8/addon/proposal/copy" style="display:inline">
+          <a class="act ico" title="View — open the customer page" href="{{ base_url }}/p/{{ p.public_token }}" target="_blank">👁</a>
+          <a class="act" title="Preview PDF" href="{{ base_url }}/p/{{ p.public_token }}/preview.pdf" target="_blank" rel="noopener">PDF</a>
+          <a class="act ico" title="Materials list (spreadsheet / CSV)" target="_blank" rel="noopener" href="{{ base_url }}/p/{{ p.public_token }}/materials.csv"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" style="vertical-align:-2px"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><line x1="2" y1="6" x2="14" y2="6"/><line x1="2" y1="9.5" x2="14" y2="9.5"/><line x1="6.5" y1="2.5" x2="6.5" y2="13.5"/></svg></a>
+          <form method="post" action="/sm8/addon/proposal/copy-to-job" style="display:inline-flex;align-items:center;gap:3px" title="Copy this quote — leave the box blank to copy onto THIS job, or enter a job # to copy onto another job">
             <input type="hidden" name="s" value="{{ carry.s }}">
             <input type="hidden" name="job" value="{{ carry.job }}">
             <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
             <input type="hidden" name="proposal_id" value="{{ p.id }}">
-            <button class="act ico" title="Copy to new quote (e.g. to revise an accepted one)" style="border:none;background:none;cursor:pointer;padding:0">⧉</button>
+            <input name="target_job" placeholder="job #" inputmode="numeric"
+                   style="width:52px;padding:2px 5px;border:1px solid #cfd6df;border-radius:6px;font-size:12px">
+            <button class="act ico" title="Copy (blank job # = copy here)" style="border:none;background:none;cursor:pointer;padding:0">⧉</button>
           </form>
           {% if p.status in ('draft', 'viewed') %}
           <form method="post" action="/sm8/addon/proposal/delete" class="rowdel" style="display:inline">
@@ -163,7 +227,7 @@
         </td>
       </tr>
       {% endfor %}
-    </table>
+    </table></div>
     {% set deletable = proposals|selectattr('status', 'in', ('draft', 'viewed'))|list %}
     <form method="post" action="/sm8/addon/proposal/delete" id="bulkdel" class="bulkbar"{% if not deletable %} hidden{% endif %}>
       <input type="hidden" name="s" value="{{ carry.s }}">

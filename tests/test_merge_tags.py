@@ -6,14 +6,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import models  # noqa: E402
 
 JOB = {'customer': 'Sandy Browning', 'email': 's@example.com', 'number': '14110',
-       'description': 'No heating', 'address': '1 Example Street, Townsville'}
+       'description': 'No heating', 'address': '13 Penshurst Rd, Ipswich'}
 
 
 def test_known_tags_fill_in():
     ctx = models.merge_ctx(JOB)
     out = models.resolve_merge_tags(
         'Boiler swap for <Name> at <install-address> (job <JobNumber>)', ctx)
-    assert out == 'Boiler swap for Sandy Browning at 1 Example Street, Townsville (job 14110)'
+    assert out == 'Boiler swap for Sandy Browning at 13 Penshurst Rd, Ipswich (job 14110)'
 
 
 def test_case_and_punctuation_insensitive():

@@ -1,0 +1,65 @@
+{% extends "app_base.html" %}
+{% block title %}Quotes · SHS{% endblock %}
+{% set _pill = {'draft':('none','Draft'),'sent':('amber','Sent'),'viewed':('blue','Opened'),
+                'accepted':('green','Accepted'),'declined':('red','Declined'),
+                'expired':('none','Expired')} %}
+{% block content %}
+<div id="installhint" style="display:none;background:var(--greenbg);border:1px solid #b7dfc0;color:var(--green);border-radius:10px;padding:11px 13px;font-size:13px;margin:14px 0">📲 Install this as an app: tap <b>Share</b> then <b>Add to Home Screen</b>. <a href="#" onclick="this.parentNode.style.display='none';try{localStorage.setItem('ih','1')}catch(e){};return false" style="color:var(--green);font-weight:700">Dismiss</a></div>
+<h1>Quotes</h1>
+<p class="pagesub">{{ tiles.total_n }} quote{{ '' if tiles.total_n==1 else 's' }} · tap one to open, edit or resend</p>
+
+<div class="tiles">
+  <div class="tile t-grey"><div class="label">Drafts</div><div class="value">{{ tiles.draft_n }}</div><div class="note">not sent yet</div></div>
+  <div class="tile t-amber"><div class="label">Awaiting reply</div><div class="value">{{ tiles.await_n }}</div><div class="note">sent / opened</div></div>
+  <div class="tile t-green"><div class="label">Accepted (30d)</div><div class="value">{{ tiles.acc_n }}</div><div class="note">last 30 days</div></div>
+  <div class="tile t-blue"><div class="label">Value out</div><div class="value">£{{ "{:,.0f}".format(tiles.await_value or 0) }}</div><div class="note">awaiting reply</div></div>
+</div>
+
+<div class="searchbar"><input id="q" type="search" placeholder="Search customer or quote number…" autocomplete="off"></div>
+<div class="seg">
+  {% for f,lbl in [('all','All'),('draft','Drafts'),('awaiting','Awaiting'),('accepted','Accepted'),('declined','Declined')] %}
+  <a href="/app/{{ key }}/?f={{ f }}" class="{{ 'on' if filt==f }}">{{ lbl }}</a>
+  {% endfor %}
+</div>
+
+<div class="card"><div class="rows" id="rows">
+  {% for q in quotes %}
+  {% set pc,pl = _pill.get(q.status, ('none', q.status|capitalize)) %}
+  <a class="row" href="/app/{{ key }}/q/{{ q.id }}"
+     data-search="{{ (q.customer_name ~ ' ' ~ (q.quote_ref or q.number) ~ ' ' ~ (q.title or ''))|lower }}">
+    <div class="main">
+      <div class="top">
+        <span class="name">{{ q.customer_name or 'No name' }}</span>
+        <span class="pill {{ pc }}">{{ pl }}</span>
+      </div>
+      <div class="sub">#{{ q.quote_ref or q.number }} · {{ q.title or 'Quote' }} · {{ q.when }}</div>
+    </div>
+    <div class="right">
+      <div class="amt">{% if q.total is not none %}£{{ "{:,.0f}".format(q.total) }}{% else %}—{% endif %}</div>
+      {% if q.valid_until %}<div class="qno">valid {{ q.valid_until }}</div>{% endif %}
+    </div>
+    <span class="chev">›</span>
+  </a>
+  {% else %}
+  <div class="empty">No quotes here yet.</div>
+  {% endfor %}
+</div></div>
+<div class="empty" id="nomatch" style="display:none">No quotes match your search.</div>
+{% endblock %}
+
+{% block fab %}<a class="fab" href="/app/{{ key }}/jobs">+ New quote</a>{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  var sa=window.navigator.standalone||window.matchMedia('(display-mode: standalone)').matches;
+  if(!sa){try{if(!localStorage.getItem('ih')){var e=document.getElementById('installhint');if(e)e.style.display='block';}}catch(x){}}
+  var q=document.getElementById('q'), rows=document.getElementById('rows'), nm=document.getElementById('nomatch');
+  q.addEventListener('input',function(){
+    var t=q.value.trim().toLowerCase(), n=0, all=rows.querySelectorAll('.row');
+    all.forEach(function(r){var m=!t||r.getAttribute('data-search').indexOf(t)>=0;r.style.display=m?'':'none';if(m)n++;});
+    nm.style.display=(all.length&&n===0)?'block':'none';
+  });
+})();
+</script>
+{% endblock %}

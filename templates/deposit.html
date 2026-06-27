@@ -1,25 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Pay your deposit — Proposal{% endblock %}
+{% block title %}Pay your deposit — SHS Proposal{% endblock %}
 {% block content %}
 <div class="card">
   {% if state == 'paid' %}
     <div class="banner">✓ Deposit received — thank you.</div>
     <div class="head">
       <h1>Deposit paid</h1>
-      <div class="sub">Quote #{{ p.number }}{% if paid_amount %} · £{{ '%.2f'|format(paid_amount) }} received{% endif %}</div>
+      <div class="sub">Quote #{{ p.quote_ref or p.number }}{% if paid_amount %} · £{{ '%.2f'|format(paid_amount) }} received{% endif %}</div>
     </div>
     <div class="actions" style="text-align:center;padding:26px 36px 30px">
       <p style="color:var(--muted);font-size:14px">A receipt has been emailed to you. The
       deposit is recorded against your job and the final invoice will show the remaining
       balance. We'll be in touch to arrange the works.</p>
-      <a class="btn pdf" href="/p/{{ token }}/pdf" target="_blank">⤓ Download your accepted quote (PDF)</a>
-      <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay 💳 View your payments &amp; receiptsamp; download</a>
+      <a class="btn pdf" href="/p/{{ token }}/quotedoc" target="_blank" rel="noopener">⤓ Download your accepted quote (PDF)</a>
+      <a class="btn pdf" href="/p/{{ token }}/payments">💳 View, pay &amp; download</a>
     </div>
 
   {% elif state == 'processing' %}
     <div class="head">
       <h1>Confirming your payment…</h1>
-      <div class="sub">Quote #{{ p.number }}</div>
+      <div class="sub">Quote #{{ p.quote_ref or p.number }}</div>
     </div>
     <div class="actions" style="text-align:center;padding:26px 36px 30px">
       <p style="color:var(--muted);font-size:14px">Your card payment is being confirmed. This
@@ -30,7 +30,7 @@
   {% elif state == 'none' %}
     <div class="head">
       <h1>No deposit due</h1>
-      <div class="sub">Quote #{{ p.number }}</div>
+      <div class="sub">Quote #{{ p.quote_ref or p.number }}</div>
     </div>
     <div class="actions" style="text-align:center;padding:26px 36px 30px">
       <p style="color:var(--muted);font-size:14px">There's no deposit to pay up front on this
@@ -42,16 +42,16 @@
     <div class="head">
       <div class="for">For <b>{{ p.customer_name }}</b></div>
       <h1>Pay your deposit</h1>
-      <div class="sub">Quote #{{ p.number }} · accepted</div>
+      <div class="sub">Quote #{{ p.quote_ref or p.number }} · accepted</div>
     </div>
     <div class="actions" style="padding:26px 36px 6px">
       {% if error %}<div class="err" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+      {% if test_mode %}<div class="testbanner">🧪 TEST MODE — no real money will be taken.</div>{% endif %}
       <div class="acceptbox" style="text-align:center">
         <div class="restate">Deposit due now <b>£{{ '%.2f'|format(due) }}</b></div>
         <p style="color:var(--muted);font-size:13.5px;margin:0 0 16px">
           Pay your deposit by card below. The balance is due on completion and will
-          appear on your final invoice.{% if test_mode %}
-          <br><b style="color:#b42318">TEST MODE — no real money will be taken.</b>{% endif %}
+          appear on your final invoice.
         </p>
         <form method="post" action="/p/{{ token }}/deposit/checkout">
           <button class="btn accept" type="submit">Pay £{{ '%.2f'|format(due) }} deposit by card →</button>
@@ -63,7 +63,7 @@
     <div class="terms">
       <h4>Prefer bank transfer?</h4>
       <p>You can instead pay the deposit to {{ company.legal_name or company.name }} ·
-         Sort Code 30-94-55 · Account Number 31351762, quoting Quote #{{ p.number }} as the
+         Sort Code {{ company.sort_code }} · Account Number {{ company.account_number }}, quoting Quote #{{ p.quote_ref or p.number }} as the
          reference. Call us on {{ company.phone }} if you'd like a hand.</p>
     </div>
   {% endif %}

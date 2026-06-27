@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Proposals CLI — init DB and create proposals from a ServiceM8 job."""
+"""SHS Proposals CLI — init DB and create proposals from a ServiceM8 job."""
 import argparse
 import copy
 import sys

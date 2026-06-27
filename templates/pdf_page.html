@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Quote #{{ p.number }} — {{ p.title }}</title>
+<style>
+ html,body{margin:0;height:100%;background:#525659;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+ #msg{color:#e6e8ea;padding:26px;font-size:15px;line-height:1.6}
+</style></head>
+<body>
+<div id="msg">Opening your quote…</div>
+<script>
+ (function(){
+   try{
+     var b64 = "{{ pdf_b64 }}";
+     var bin = atob(b64), len = bin.length, arr = new Uint8Array(len);
+     for (var i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+     var url = URL.createObjectURL(new Blob([arr], {type: 'application/pdf'}));
+     // Navigate THIS tab to the blob PDF (top-level renders; blob can't be blocked).
+     window.location.href = url;
+   } catch (e) {
+     document.getElementById('msg').textContent =
+       'Sorry, the PDF could not be opened here (' + e + '). Please let Charlie know.';
+   }
+ })();
+</script>
+</body></html>

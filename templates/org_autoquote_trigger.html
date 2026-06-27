@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Auto-quote trigger — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff} .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)} .btn.del{background:#fff;border:1px solid #e3b3ad;color:var(--red)}
+ .btn.small{padding:7px 12px;font-size:13px}
+ .wrap{max-width:680px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+ label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:0 0 5px}
+ input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:14.5px;background:#fff;color:var(--ink);font-family:inherit}
+ .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+ .frow{margin-bottom:14px}
+ .chk{display:flex;align-items:center;gap:8px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink)} .chk input{width:auto}
+ .note{background:#eef4fb;border:1px solid #cfe0f4;color:#1e4f7d;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+ .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;justify-content:space-between}
+ /* condition builder */
+ .conds{display:flex;flex-direction:column;gap:9px;margin-bottom:10px}
+ .cond{display:grid;grid-template-columns:1fr 24px 1fr auto;gap:8px;align-items:center}
+ .cond .eq{text-align:center;font-weight:700;color:var(--muted)}
+ .cond select,.cond input{padding:8px 10px}
+ .cond .rm{border:1px solid #e3b3ad;background:#fff;color:var(--red);border-radius:8px;padding:7px 11px;font-weight:700;cursor:pointer;line-height:1}
+ .valwrap{position:relative}
+ .hint{font-size:12px;color:var(--muted);margin:2px 0 0}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+<header class="shell">
+  <a class="btn ghost" href="/sm8/addon/org/autoquote?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Auto-quote settings</a>
+  <h1>{{ 'Edit trigger' if tid else 'New trigger' }}</h1>
+</header>
+
+<div class="wrap">
+  <div class="note"><b>WHEN</b> a job's chosen ServiceM8 form has <b>all</b> the conditions below
+    → <b>DO</b> build the quote on the chosen template at the chosen automation level.
+    Pick a form, then add <code>Field = Value</code> conditions — the field and value lists
+    come straight from that form. Pick a different form and the lists update.</div>
+
+  <form method="post" action="/sm8/addon/org/autoquote/trigger/save" class="card" id="trigForm">
+    {{ ctx() }}<input type="hidden" name="tid" value="{{ tid }}">
+    <div class="grid">
+      <div class="frow"><label>Name</label><input name="name" value="{{ t.name or '' }}" placeholder="e.g. Parts only — draft"></div>
+      <div class="frow"><label>Priority (lower wins)</label><input type="number" name="priority" value="{{ t.priority if t.priority is not none else 100 }}"></div>
+    </div>
+    <div class="frow"><label class="chk"><input type="checkbox" name="enabled" {{ 'checked' if t.enabled or not tid }}> Enabled</label></div>
+
+    <h2>When</h2>
+    <div class="frow"><label>Form</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select name="form_uuid" id="formSel" style="flex:1">
+          <option value="" {{ 'selected' if not t.form_uuid }}>Job Sheet (default)</option>
+          {% for f in forms %}{% if f.uuid != '112c4146-a09e-4f1f-84ba-223f1428425b' %}
+            <option value="{{ f.uuid }}" {{ 'selected' if t.form_uuid==f.uuid }}>{{ f.name }}</option>
+          {% endif %}{% endfor %}
+        </select>
+        <a class="btn ghost small" href="/sm8/addon/org/autoquote/refresh-forms?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}"
+           title="Reload the form &amp; field list from ServiceM8 right now" style="white-space:nowrap">↻ Refresh</a>
+      </div>
+      <div class="hint">New SM8 forms &amp; fields normally appear within ~5&nbsp;min — click Refresh to load them now.</div>
+    </div>
+
+    <div class="frow">
+      <label>Conditions</label>
+      <div class="conds" id="conds"></div>
+      <button type="button" class="btn ghost small" id="addCond">+ Add condition</button>
+      <div class="hint" id="condHint">All conditions must match (case-insensitive). Leave empty to match any response on the form.</div>
+      <!-- kept in sync by JS as "Field = Value" lines; parsed unchanged by the save route -->
+      <textarea name="conditions" id="condText" style="display:none"></textarea>
+    </div>
+
+    <div class="grid">
+      <div class="frow"><label>Job status (csv, blank = any)</label><input name="match_status" value="{{ t.match_status or '' }}" placeholder="Work Order, Completed"></div>
+      <div class="frow"><label>Category UUIDs (csv, blank = any)</label><input name="match_category" value="{{ t.match_category or '' }}"></div>
+    </div>
+
+    <h2>Do</h2>
+    <div class="grid">
+      <div class="frow"><label>Build on template</label><select name="template_id">
+        <option value="">Repair (default)</option>
+        {% for tpl in templates %}<option value="{{ tpl.id }}" {{ 'selected' if t.template_id==tpl.id }}>{{ tpl.name }}</option>{% endfor %}
+      </select></div>
+      <div class="frow"><label>Automation level</label><select name="automation_level">
+        <option value="" {{ 'selected' if not t.automation_level }}>Use the template's level</option>
+        <option value="off"       {{ 'selected' if t.automation_level=='off' }}>Off</option>
+        <option value="draft"     {{ 'selected' if t.automation_level=='draft' }}>Draft only (no emails)</option>
+        <option value="draft_rfq" {{ 'selected' if t.automation_level=='draft_rfq' }}>Draft + prepare supplier email</option>
+        <option value="full"      {{ 'selected' if t.automation_level=='full' }}>Fully automated</option>
+      </select></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn add" type="submit">Save trigger</button>
+      {% if tid %}<button class="btn del" type="submit" formaction="/sm8/addon/org/autoquote/trigger/delete"
+                          onclick="return confirm('Delete this trigger?')">Delete</button>{% endif %}
+    </div>
+  </form>
+</div>
+
+<script>
+(function(){
+  var S = {{ carry.s|tojson }};
+  // existing saved conditions, pre-filled when editing
+  var INITIAL = {{ (cond_pairs or [])|tojson }};
+  var FIELDS = [];           // [{question, field_type, values:[]}] for current form
+  var condsEl = document.getElementById('conds');
+  var textEl  = document.getElementById('condText');
+  var formSel = document.getElementById('formSel');
+
+  function fieldByQ(q){
+    q = (q||'').toLowerCase();
+    for (var i=0;i<FIELDS.length;i++){ if((FIELDS[i].question||'').toLowerCase()===q) return FIELDS[i]; }
+    return null;
+  }
+
+  // build the Value control for a row given the chosen field + current value
+  function renderValue(row){
+    var wrap = row.querySelector('.valwrap');
+    var fieldSel = row.querySelector('.fieldSel');
+    var current = row.dataset.val || '';
+    var fld = fieldByQ(fieldSel.value);
+    wrap.innerHTML = '';
+    if (fld && fld.values && fld.values.length){
+      var sel = document.createElement('select');
+      sel.className = 'valSel';
+      var matched = false;
+      fld.values.forEach(function(v){
+        var o=document.createElement('option'); o.value=v; o.textContent=v;
+        if(v===current){o.selected=true; matched=true;} sel.appendChild(o);
+      });
+      var other=document.createElement('option'); other.value='__other__'; other.textContent='— other —'; sel.appendChild(other);
+      var inp=document.createElement('input'); inp.className='valInp'; inp.placeholder='Value';
+      if(current && !matched){ other.selected=true; inp.value=current; inp.style.display=''; }
+      else { inp.style.display='none'; }
+      sel.addEventListener('change', function(){
+        if(sel.value==='__other__'){ inp.style.display=''; inp.focus(); }
+        else { inp.style.display='none'; }
+        sync();
+      });
+      inp.addEventListener('input', sync);
+      wrap.appendChild(sel); wrap.appendChild(inp);
+    } else {
+      var inp2=document.createElement('input'); inp2.className='valInp'; inp2.placeholder='Value'; inp2.value=current;
+      inp2.addEventListener('input', sync); wrap.appendChild(inp2);
+    }
+  }
+
+  function rowValue(row){
+    var sel = row.querySelector('.valSel');
+    var inp = row.querySelector('.valInp');
+    if (sel && sel.value!=='__other__') return sel.value;
+    return inp ? inp.value : '';
+  }
+
+  function addRow(field, value){
+    var row=document.createElement('div'); row.className='cond';
+    row.dataset.val = value||'';
+    // Field <select>
+    var fs=document.createElement('select'); fs.className='fieldSel';
+    var blank=document.createElement('option'); blank.value=''; blank.textContent='— field —'; fs.appendChild(blank);
+    FIELDS.forEach(function(f){ var o=document.createElement('option'); o.value=f.question; o.textContent=f.question; fs.appendChild(o); });
+    // if the saved field isn't in the (current) form's list, keep it as a manual option
+    if (field && !fieldByQ(field)){ var o=document.createElement('option'); o.value=field; o.textContent=field+' (manual)'; o.selected=true; fs.appendChild(o); }
+    else if (field){ fs.value=field; }
+    fs.addEventListener('change', function(){ row.dataset.val=''; renderValue(row); sync(); });
+    var eq=document.createElement('div'); eq.className='eq'; eq.textContent='=';
+    var vw=document.createElement('div'); vw.className='valwrap';
+    var rm=document.createElement('button'); rm.type='button'; rm.className='rm'; rm.textContent='×';
+    rm.addEventListener('click', function(){ row.remove(); sync(); });
+    row.appendChild(fs); row.appendChild(eq); row.appendChild(vw); row.appendChild(rm);
+    condsEl.appendChild(row);
+    renderValue(row);
+  }
+
+  // keep the hidden textarea in sync as "Field = Value" lines
+  function sync(){
+    var lines=[];
+    condsEl.querySelectorAll('.cond').forEach(function(row){
+      var f=row.querySelector('.fieldSel').value.trim();
+      var v=rowValue(row).trim();
+      row.dataset.val = v;
+      if(f) lines.push(f+' = '+v);
+    });
+    textEl.value = lines.join('\n');
+  }
+
+  // (re)load the field list for a form_uuid, then rebuild rows preserving values
+  function loadFields(form_uuid, prefill){
+    var url='/sm8/addon/org/autoquote/form-fields?form_uuid='+encodeURIComponent(form_uuid||'')+'&s='+encodeURIComponent(S);
+    return fetch(url, {credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ FIELDS = (j && j.fields) || []; })
+      .catch(function(){ FIELDS = []; })
+      .then(function(){
+        // snapshot current rows (or use prefill on first load) then rebuild
+        var pairs = prefill;
+        if (!pairs){
+          pairs=[];
+          condsEl.querySelectorAll('.cond').forEach(function(row){
+            pairs.push({field: row.querySelector('.fieldSel').value, value: rowValue(row)});
+          });
+        }
+        condsEl.innerHTML='';
+        (pairs||[]).forEach(function(p){ addRow(p.field, p.value); });
+        if(!condsEl.children.length) addRow('', '');
+        sync();
+      });
+  }
+
+  document.getElementById('addCond').addEventListener('click', function(){ addRow('', ''); sync(); });
+  formSel.addEventListener('change', function(){ loadFields(formSel.value, null); });
+  document.getElementById('trigForm').addEventListener('submit', sync);
+
+  // initial load: fetch the selected form's fields, pre-fill saved conditions
+  loadFields(formSel.value, INITIAL);
+})();
+</script>
+</body></html>

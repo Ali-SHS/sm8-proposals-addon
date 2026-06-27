@@ -123,13 +123,34 @@ def _round_stock(cq, stock_length):
     return units * sl
 
 
+def _member_qty(m, metres, pack_unit):
+    """How much of a pack member to order, after scaling. For per_metre packs each
+    member chooses HOW it scales via `scale_mode`:
+      'per_metre'    -> qty x metres   (linear; stock-rounded if a stock length is set)
+      'per_interval' -> ONE unit every `stock_length` metres, rounded UP (e.g. a 2 m
+                        trunking length, a coupling per length, a bend every 6 m)
+      'fixed'        -> the qty as entered, regardless of length (a one-off, e.g. a wall cover)
+    For 'each' packs members never scale (always the qty as entered)."""
+    base = _d(m.get('qty', 1))
+    if pack_unit != 'per_metre':
+        return base
+    mode = m.get('scale_mode') or 'per_metre'
+    sl = m.get('stock_length')
+    if mode == 'fixed':
+        return base
+    if mode == 'per_interval' and sl:
+        intervals = (_d(metres) / _d(sl)).to_integral_value(rounding=ROUND_CEILING)
+        return intervals * base
+    return _round_stock(base * _d(metres), sl)
+
+
 def _scaled(p, quantity):
     """Components with quantities scaled by `quantity` (linear metres for
     per_metre packs, otherwise a simple multiplier), then stock-length rounded."""
     q = _d(quantity)
     out = []
     for c in p['components']:
-        cq = _round_stock(_d(c.get('qty', 1)) * q, c.get('stock_length'))
+        cq = _member_qty(c, q, p.get('unit'))
         out.append({**c, 'qty': cq})
     return out
 
@@ -203,7 +224,7 @@ def appliance_with_materials(key, quantity=1, bundle_materials=False, vat_rate=N
 
 _PACK_EDITABLE = {'name', 'description', 'section', 'unit', 'min_qty',
                   'pricing_mode', 'flat_sell_price', 'vat_rate', 'active'}
-_MEMBER_EDITABLE = {'heading', 'qty', 'stock_length', 'swap_group', 'margin_pct',
+_MEMBER_EDITABLE = {'heading', 'qty', 'stock_length', 'swap_group', 'margin_pct', 'scale_mode',
                     'as_section', 'catalog_item_id', 'child_pack_id'}
 
 
@@ -270,7 +291,7 @@ def _flatten_components(pack_id, quantity, _seen):
             child_q = _d(m.get('qty', 1)) * (q if pack['unit'] == 'per_metre' else _d(1))
             out += _flatten_components(m['child_pack_id'], child_q, _seen)
             continue
-        cq = _round_stock(_d(m.get('qty', 1)) * q, m.get('stock_length'))
+        cq = _member_qty(m, q, pack['unit'])
         cost, price = _member_cost_price(m)
         out.append({
             'heading': m.get('heading') or m.get('ci_name'),
@@ -349,7 +370,7 @@ def resolve_pack(pack_id, quantity=1, vat_rate=None, mode='bundle', _seen=None):
             else:
                 direct += _flatten_components(m['child_pack_id'], child_q, _seen)
             continue
-        cq = _round_stock(_d(m.get('qty', 1)) * q, m.get('stock_length'))
+        cq = _member_qty(m, q, pack['unit'])
         cost, price = _member_cost_price(m)
         direct.append({
             'heading': m.get('heading') or m.get('ci_name'),

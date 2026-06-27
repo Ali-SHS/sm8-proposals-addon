@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Price Items — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
+   padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:860px;margin:0 auto;padding:18px}
+ .tabs{display:flex;gap:4px;border-bottom:1px solid #d7dde5;background:#e7ebf0;padding:0 18px}
+ .tabs a{padding:10px 16px;font-size:13.5px;font-weight:700;text-decoration:none;color:var(--muted);
+   border-bottom:3px solid transparent;margin-bottom:-1px}
+ .tabs a.active{color:var(--accent);border-bottom-color:var(--accent)}
+ .tabs a.disabled{color:#aab3bf;cursor:default}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin-bottom:14px}
+ .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+ .toolbar input[type=search],.toolbar select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13.5px;background:#fff;font-family:inherit}
+ .toolbar input[type=search]{min-width:240px}
+ .pirow{display:flex;gap:12px;align-items:baseline;padding:11px 2px;border-bottom:1px solid #f0f3f7;text-decoration:none;color:inherit}
+ .pirow:hover{background:#f7f9fc}
+ .pirow .nm{font-weight:700;flex:1;min-width:160px}
+ .pirow .desc{color:var(--muted);font-size:12.5px;font-weight:400;display:block;margin-top:1px}
+ .pirow .code{color:#8a94a2;font-size:11.5px;font-weight:600;margin-left:6px}
+ .pirow .price{font-weight:800;white-space:nowrap;text-align:right}
+ .pirow .small{display:block;color:var(--muted);font-size:11px;font-weight:600;text-align:right}
+ .empty{color:var(--muted);padding:14px 2px}
+ h1{font-size:17px;margin:0}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+{% set cq = '?s=' ~ carry.s ~ '&job=' ~ carry.job ~ '&job_uuid=' ~ carry.job_uuid %}
+
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px">
+    <a class="btn ghost" href="/sm8/addon{{ cq }}">← Back to proposals</a>
+    <a class="btn ghost" href="/sm8/addon/org/settings?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← Settings</a>
+    <h1>Templates &amp; Items</h1>
+  </div>
+  <form method="post" action="/sm8/addon/org/price-items/new" style="margin:0">
+    {{ ctx() }}<input type="hidden" name="name" value="New price item">
+    <button class="btn add" type="submit">➕ New Price Item</button>
+  </form>
+</header>
+
+<nav class="tabs">
+  <a href="/sm8/addon/org/templates{{ cq }}">Templates</a>
+  <a class="active" href="/sm8/addon/org/price-items{{ cq }}">Price Items</a>
+  <a href="/sm8/addon/org/text-items{{ cq }}">Text Items</a>
+</nav>
+
+<div class="wrap">
+  <form method="get" action="/sm8/addon/org/price-items" class="toolbar">
+    <input type="hidden" name="s" value="{{ carry.s }}">
+    <input type="hidden" name="job" value="{{ carry.job }}">
+    <input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search price items…">
+    <select name="show" onchange="form.submit()">
+      <option value="current"{% if show != 'archived' %} selected{% endif %}>Current</option>
+      <option value="archived"{% if show == 'archived' %} selected{% endif %}>Archived</option>
+    </select>
+    <button class="btn ghost" type="submit">Search</button>
+  </form>
+
+  <div class="card">
+    {% for it in items %}
+    <a class="pirow" href="/sm8/addon/org/price-items/{{ it.id }}{{ cq }}">
+      <span class="nm">{{ it.name }}{% if it.item_code %}<span class="code">{{ it.item_code }}</span>{% endif %}
+        {% if it.description %}<span class="desc">{{ it.description }}</span>{% endif %}</span>
+      <span class="price">£{{ it.price|money }}
+        <span class="small">£{{ it.cost|money }} cost{% if it.default_margin_pct is not none %} · {{ it.default_margin_pct|qty }}% margin{% endif %}</span>
+      </span>
+    </a>
+    {% else %}
+    <div class="empty">{% if q %}No price items match “{{ q }}”.{% elif show == 'archived' %}No archived price items.{% else %}No price items yet — use ➕ New Price Item above.{% endif %}</div>
+    {% endfor %}
+  </div>
+</div>
+</body></html>

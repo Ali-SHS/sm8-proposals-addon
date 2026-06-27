@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Supplier email template — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script> var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {} </script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ h1{font-size:17px;margin:0}
+ .btn{border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff} .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)} .btn.del{background:#fff;border:1px solid #e3b3ad;color:var(--red)}
+ .wrap{max-width:720px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+ label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:0 0 5px}
+ input,select,textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:8px;font-size:14.5px;font-family:inherit;color:var(--ink)}
+ textarea{min-height:280px;resize:vertical;line-height:1.6}
+ .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+ .frow{margin-bottom:16px}
+ .saved{background:#e8f5ee;border:1px solid #bfe3cd;color:#155e35;border-radius:10px;padding:11px 14px;font-weight:700;margin-bottom:14px}
+ .tags{font-size:13px;color:var(--muted);margin-top:6px}
+ .tags code{background:#eef1f5;border:1px solid #e0e5ea;border-radius:5px;padding:1px 6px;font-size:12.5px;color:#374151}
+ .actions{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% set cq = '?s=' ~ carry.s ~ '&job=' ~ carry.job ~ '&job_uuid=' ~ carry.job_uuid %}
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+<header class="shell">
+  <a class="btn ghost" href="/sm8/addon/org/supplier-emails{{ cq }}">← All templates</a>
+  <h1>Edit supplier email</h1>
+</header>
+<div class="wrap">
+  {% if saved %}<div class="saved">✓ Saved.</div>{% endif %}
+  <form method="post" action="/sm8/addon/org/supplier-emails/update" class="card">
+    {{ ctx() }}<input type="hidden" name="tid" value="{{ t.id }}">
+    <div class="grid">
+      <div class="frow"><label>Name</label><input name="name" value="{{ t.name or '' }}"></div>
+      <div class="frow"><label>Mode</label><select name="mode">
+        {% for m,label in modes %}<option value="{{ m }}" {{ 'selected' if t.mode==m }}>{{ label }}</option>{% endfor %}
+      </select></div>
+    </div>
+    <div class="frow"><label>Subject</label><input name="subject" value="{{ t.subject or '' }}"></div>
+    <div class="frow"><label>Body</label>
+      <textarea name="body">{{ t.body or '' }}</textarea>
+      <div class="tags">Merge tags: <code>{job}</code> <code>{appliance}</code> <code>{phone}</code>
+        <code>{company}</code> <code>{supplier}</code> <code>{site_address}</code> <code>{office_address}</code>
+        — and <code>{materials}</code> for the parts table. The sender's SM8 signature is added automatically.</div>
+    </div>
+    <div class="actions">
+      <button class="btn add" type="submit">Save</button>
+      <button class="btn del" type="submit" formaction="/sm8/addon/org/supplier-emails/delete"
+              onclick="return confirm('Delete this template?')">Delete</button>
+    </div>
+  </form>
+</div>
+</body></html>

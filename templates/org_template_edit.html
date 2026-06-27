@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Edit quote template — SHS Proposals</title>
+<script src="https://platform.servicem8.com/sdk/1.0/sdk.js"></script>
+<script>
+ var client; try { client = SMClient.init(); client.resizeWindow(1120, 720); } catch (e) {}
+</script>
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#eef1f5;--brand:#1a7f37;--accent:#0e5a8a;--blue:#2f6fed;--red:#b42318}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+ .shell{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
+   padding:10px 18px;background:#e7ebf0;border-bottom:1px solid #d7dde5}
+ .btn{border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+ .btn.add{background:var(--brand);color:#fff}
+ .btn.ghost{background:#fff;border:1px solid #cfd6df;color:var(--ink)}
+ .wrap{max-width:860px;margin:0 auto;padding:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+ h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 10px}
+ input,select,textarea{padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:#fff;font-family:inherit}
+ textarea{resize:vertical;min-height:38px;width:100%}
+ label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+ .titlerow input{width:100%;font-size:20px;font-weight:700;padding:10px 12px;border:none;border-bottom:1px solid var(--line)}
+ .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+ .fin{color:var(--muted);font-size:12.5px}
+ .itemcard{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fbfcfe}
+ .itemcard.text{background:#f6f8fb}
+ .itemhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+ .tag{flex:0 0 auto;font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 10px}
+ .tag.price{background:#e8f5ee;color:var(--brand)}
+ .tag.text{background:#eef4fb;color:var(--accent)}
+ .grow{flex:1;min-width:120px}
+ .chk{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+ .rowbtns{margin-left:auto;display:flex;gap:6px}
+ .iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:#fff;
+   border:1px solid #cfd6df;border-radius:6px;cursor:pointer;font-size:14px;line-height:1;color:#4a5564;padding:0;font-weight:700}
+ .iconbtn:hover{background:#eef1f5}
+ .iconbtn.del:hover{border-color:#e7a5a5;color:var(--red)}
+ .iconbtn.del.armed,.iconbtn.del.armed:hover{background:#e02b20;border-color:#e02b20;color:#fff}
+ .saved{font-size:12.5px;color:#8a94a2}
+ .saved.busy{color:#b26a00}.saved.err{color:var(--red)}.saved.ok{color:var(--brand)}
+ .empty{color:var(--muted)}
+ .addbar{display:flex;gap:8px;margin-top:6px}
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
+<body>
+{% macro ctx() %}<input type="hidden" name="s" value="{{ carry.s }}"><input type="hidden" name="job" value="{{ carry.job }}"><input type="hidden" name="job_uuid" value="{{ carry.job_uuid }}">{% endmacro %}
+
+<header class="shell">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <a class="btn ghost" href="/sm8/addon/org/templates?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}">← All quote templates</a>
+  </div>
+  <span class="saved" id="savedInd">All changes saved</span>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <form method="post" action="/sm8/addon/org/templates/meta" class="titlerow" data-autosave>
+      {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}">
+      <input name="name" value="{{ tpl.name }}" placeholder="Template name">
+    </form>
+    <div class="row" style="margin-top:10px">
+      <form method="post" action="/sm8/addon/org/templates/meta" class="grow" data-autosave>
+        {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}">
+        <label>Default quote title (merge tags like &lt;Name&gt; allowed)</label>
+        <input name="title" value="{{ tpl.title or '' }}" placeholder="e.g. New boiler for <Name>" style="width:100%">
+      </form>
+      <form method="post" action="/sm8/addon/org/templates/meta" data-autosave>
+        {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}">
+        <label>Prices shown to customer</label>
+        <select name="price_display">
+          <option value="line"{% if tpl.price_display=='line' %} selected{% endif %}>Per-line prices</option>
+          <option value="subtotals"{% if tpl.price_display=='subtotals' %} selected{% endif %}>Section subtotals</option>
+          <option value="totals"{% if tpl.price_display=='totals' %} selected{% endif %}>Totals only</option>
+          <option value="hidden"{% if tpl.price_display=='hidden' %} selected{% endif %}>Hidden</option>
+        </select>
+      </form>
+    </div>
+    <div class="fin" style="margin-top:8px">Edits here change the saved template directly — new quotes started
+      from it pick up the changes. Existing quotes are unaffected.</div>
+  </div>
+
+  <div class="card" id="items">
+    <h2>Line items</h2>
+    {% for it in items %}
+      {% if it.item_type == 'text' %}
+      <div class="itemcard text">
+        <div class="itemhead">
+          <span class="tag text">Text</span>
+          <span class="fin">Heading / paragraph shown to the customer (no price)</span>
+          <span class="rowbtns">
+            <form method="post" action="/sm8/addon/org/templates/item/move" style="display:inline">{{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}"><input type="hidden" name="direction" value="up"><button class="iconbtn" {% if loop.first %}disabled{% endif %} title="Move up">↑</button></form>
+            <form method="post" action="/sm8/addon/org/templates/item/move" style="display:inline">{{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}"><input type="hidden" name="direction" value="down"><button class="iconbtn" {% if loop.last %}disabled{% endif %} title="Move down">↓</button></form>
+            <form method="post" action="/sm8/addon/org/templates/item/delete" style="display:inline">{{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}"><button class="iconbtn del" title="Delete">✕</button></form>
+          </span>
+        </div>
+        <form method="post" action="/sm8/addon/org/templates/item/update" data-autosave>
+          {{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}">
+          <div><label>Heading</label><input name="heading" value="{{ it.heading or '' }}" style="width:100%"></div>
+          <div style="margin-top:8px"><label>Description</label><textarea name="description">{{ it.description or '' }}</textarea></div>
+        </form>
+      </div>
+      {% else %}
+      <div class="itemcard price">
+        <div class="itemhead">
+          <span class="tag price">Price line</span>
+          <span class="rowbtns">
+            <form method="post" action="/sm8/addon/org/templates/item/move" style="display:inline">{{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}"><input type="hidden" name="direction" value="up"><button class="iconbtn" {% if loop.first %}disabled{% endif %} title="Move up">↑</button></form>
+            <form method="post" action="/sm8/addon/org/templates/item/move" style="display:inline">{{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}"><input type="hidden" name="direction" value="down"><button class="iconbtn" {% if loop.last %}disabled{% endif %} title="Move down">↓</button></form>
+            <form method="post" action="/sm8/addon/org/templates/item/delete" style="display:inline">{{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}"><button class="iconbtn del" title="Delete">✕</button></form>
+          </span>
+        </div>
+        <form method="post" action="/sm8/addon/org/templates/item/update" data-autosave>
+          {{ ctx() }}<input type="hidden" name="item_id" value="{{ it.id }}">
+          <div class="row">
+            <div class="grow"><label>Heading</label><input name="heading" value="{{ it.heading or '' }}" style="width:100%"></div>
+            <div><label>Qty</label><input name="qty" value="{{ it.qty }}" style="width:70px"></div>
+            <div><label>Unit price £</label><input name="unit_price" value="{{ it.unit_price }}" style="width:100px"></div>
+            <div><label>VAT %</label><input name="vat_rate" value="{{ it.vat_rate }}" style="width:70px"></div>
+          </div>
+          <div style="margin-top:8px"><label>Description</label><textarea name="description">{{ it.description or '' }}</textarea></div>
+          <div class="row" style="margin-top:8px">
+            <label class="chk"><input type="checkbox" name="customer_visible" {% if it.customer_visible %}checked{% endif %}> Shown to customer</label>
+            <label class="chk"><input type="checkbox" name="is_optional" {% if it.is_optional %}checked{% endif %}> Optional add-on</label>
+          </div>
+        </form>
+      </div>
+      {% endif %}
+    {% else %}
+      <div class="empty">No line items yet — add one below.</div>
+    {% endfor %}
+
+    <div class="addbar">
+      <form method="post" action="/sm8/addon/org/templates/item/add" style="display:inline">
+        {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}"><input type="hidden" name="item_type" value="price">
+        <button class="btn add" type="submit">＋ Price line</button>
+      </form>
+      <form method="post" action="/sm8/addon/org/templates/item/add" style="display:inline">
+        {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}"><input type="hidden" name="item_type" value="text">
+        <button class="btn ghost" type="submit">＋ Text line</button>
+      </form>
+      {% if db_packs %}
+      <form method="post" action="/sm8/addon/org/templates/pack/add" style="display:inline-flex;align-items:center;gap:6px;margin-left:6px">
+        {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}">
+        <select name="pack_id" style="max-width:280px">
+          {% for pk in db_packs %}<option value="{{ pk.id }}">{{ pk.name }}{% if pk.unit=='per_metre' %} (per m){% endif %} — from £{{ pk.price_from|money }}</option>{% endfor %}
+        </select>
+        <input name="quantity" value="1" style="width:56px" title="Quantity (metres for per-metre packs)">
+        <button class="btn add" type="submit">＋ Pack</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card" id="terms">
+    <h2>Terms &amp; conditions</h2>
+    <div class="fin" style="margin-bottom:10px">These clauses are this template's <b>own</b> copy of the standard terms.
+      They were seeded from the global terms when the template was created and are independent now — editing the global
+      terms won't change them, and these only apply to quotes started from this template. Files attached to a clause are
+      copied onto the quote (images inline, other files as a link). <b>New clauses:</b> save first, then the upload box appears.</div>
+
+    <form method="post" action="/sm8/addon/org/templates/terms">
+      {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}">
+      <div id="termblocks">
+        {% for b in terms %}
+        <div class="itemcard text" style="position:relative">
+          <div class="itemhead">
+            <span class="tag text">Clause</span>
+            <span class="rowbtns"><button type="button" class="iconbtn" style="color:#b42318" title="Remove" onclick="this.closest('.itemcard').remove()">✕</button></span>
+          </div>
+          <input type="hidden" name="block_id" value="{{ b.id }}">
+          <div><label>Heading</label><input name="heading" value="{{ b.heading or '' }}" style="width:100%" placeholder="e.g. Warranty"></div>
+          <div style="margin-top:8px"><label>Body</label><textarea name="body" placeholder="The wording shown to the customer…">{{ b.body or '' }}</textarea></div>
+          <div style="margin-top:8px">
+            <label>Attachments (files / pictures)</label>
+            {% for f in terms_files.get(b.id, []) %}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;margin-bottom:6px">
+              <a href="/sm8/addon/org/terms/file/{{ f.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}" target="_blank" style="text-decoration:none;color:var(--accent);font-weight:600;font-size:13px">📎 {{ f.filename }}</a>
+            </div>
+            {% else %}
+            <p class="fin" style="margin:2px 0 0">No files attached yet.</p>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="addbar"><button type="button" class="btn ghost" onclick="addTermBlock()">＋ Add a clause</button></div>
+      <div style="margin-top:12px"><button class="btn add" type="submit">Save terms</button></div>
+    </form>
+
+    {# File upload / delete live OUTSIDE the terms form (forms can't nest),
+       one small form per saved clause, keyed by its stable id + this template. #}
+    {% if terms %}
+    <div style="margin-top:14px;border-top:1px dashed var(--line);padding-top:12px">
+      <div class="fin" style="margin-bottom:8px">Manage attachments for each saved clause:</div>
+      {% for b in terms %}
+      <div class="itemcard" style="background:#fff">
+        <div class="itemhead"><span class="tag text">{{ b.heading or 'Untitled clause' }}</span></div>
+        {% for f in terms_files.get(b.id, []) %}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;margin-bottom:6px">
+          <a href="/sm8/addon/org/terms/file/{{ f.id }}?s={{ carry.s }}&job={{ carry.job }}&job_uuid={{ carry.job_uuid }}" target="_blank" style="text-decoration:none;color:var(--accent);font-weight:600;font-size:13px">📎 {{ f.filename }}</a>
+          <form method="post" action="/sm8/addon/org/terms/file/delete" style="margin:0" onsubmit="return confirm('Remove this file?')">
+            {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}"><input type="hidden" name="fid" value="{{ f.id }}">
+            <button class="btn ghost" type="submit" style="padding:4px 10px;border-color:#e3b3ad;color:var(--red)">Remove</button>
+          </form>
+        </div>
+        {% endfor %}
+        <form method="post" action="/sm8/addon/org/terms/file/add" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;margin-top:6px">
+          {{ ctx() }}<input type="hidden" name="template_id" value="{{ tpl.id }}"><input type="hidden" name="block_id" value="{{ b.id }}">
+          <input type="file" name="file" required>
+          <button class="btn add" type="submit" style="padding:6px 12px">Upload</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<template id="termtpl">
+  <div class="itemcard text">
+    <div class="itemhead">
+      <span class="tag text">Clause</span>
+      <span class="rowbtns"><button type="button" class="iconbtn" style="color:#b42318" title="Remove" onclick="this.closest('.itemcard').remove()">✕</button></span>
+    </div>
+    <input type="hidden" name="block_id" value="">
+    <div><label>Heading</label><input name="heading" value="" style="width:100%" placeholder="e.g. Warranty"></div>
+    <div style="margin-top:8px"><label>Body</label><textarea name="body" placeholder="The wording shown to the customer…"></textarea></div>
+    <p class="fin" style="margin:8px 0 0">Save to enable file attachments on this clause.</p>
+  </div>
+</template>
+
+<script>
+ function trnd(){return (Date.now().toString(16)+Math.random().toString(16).slice(2,10)).slice(0,16);}
+ function addTermBlock(){
+   var t=document.getElementById('termtpl');
+   var node=t.content.cloneNode(true);
+   node.querySelector('input[name=block_id]').value=trnd();
+   document.getElementById('termblocks').appendChild(node);
+ }
+</script>
+
+<script>
+// autosave (template meta + item rows) — mirrors org_schedule_edit.html.
+// Checkboxes don't post when unchecked, so we send the field explicitly as on/off
+// via a per-field fetch; other fields post the whole form they live in.
+const ind=document.getElementById('savedInd');
+function setSaved(s){if(!ind)return;ind.className='saved '+(s||'');
+  ind.textContent={busy:'Saving…',ok:'All changes saved',err:'Couldn’t save — retrying on next change'}[s||'ok'];}
+const timers=new WeakMap();var seq=0;
+function postForm(f){
+  setSaved('busy');const n=++seq;
+  fetch(f.action,{method:'POST',body:new FormData(f),headers:{'X-SHS-Ajax':'1'}})
+    .then(r=>r.ok?r.json():Promise.reject(r.status))
+    .then(()=>{if(n===seq)setSaved('ok');})
+    .catch(()=>{if(n===seq)setSaved('err');});
+}
+function postField(form,name,value){
+  setSaved('busy');const n=++seq;
+  const fd=new FormData();
+  ['s','job','job_uuid','item_id'].forEach(k=>{
+    const el=form.querySelector('[name="'+k+'"]');if(el)fd.append(k,el.value);});
+  fd.append(name,value);
+  fetch(form.action,{method:'POST',body:fd,headers:{'X-SHS-Ajax':'1'}})
+    .then(r=>r.ok?r.json():Promise.reject(r.status))
+    .then(()=>{if(n===seq)setSaved('ok');})
+    .catch(()=>{if(n===seq)setSaved('err');});
+}
+document.querySelectorAll('form[data-autosave]').forEach(f=>{
+  f.addEventListener('submit',e=>e.preventDefault());
+  f.querySelectorAll('input[type="checkbox"]').forEach(cb=>{
+    cb.addEventListener('change',()=>postField(f,cb.name,cb.checked?'on':'off'));
+  });
+  f.addEventListener('change',e=>{
+    if(e.target&&e.target.type==='checkbox')return;  // handled above
+    clearTimeout(timers.get(f));
+    timers.set(f,setTimeout(()=>postForm(f),350));
+  });
+});
+document.addEventListener('click',function(e){
+  const b=e.target.closest('button.iconbtn.del');
+  if(!b){
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title='Delete';});
+    return;
+  }
+  if(!b.classList.contains('armed')){
+    e.preventDefault();e.stopPropagation();
+    document.querySelectorAll('button.iconbtn.del.armed').forEach(o=>{
+      o.classList.remove('armed');o.title='Delete';});
+    b.classList.add('armed');b.title='Click again to delete';
+    clearTimeout(b._disarm);
+    b._disarm=setTimeout(()=>{b.classList.remove('armed');b.title='Delete';},10000);
+  }else{clearTimeout(b._disarm);}
+},true);
+</script>
+</body></html>

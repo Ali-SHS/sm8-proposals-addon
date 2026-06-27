@@ -1,0 +1,243 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+ :root{}
+ @page{ size:A4; margin:13mm 13mm 14mm; }
+ *{box-sizing:border-box}
+ body{font-family:"DejaVu Sans",Helvetica,Arial,sans-serif;color:#2b2b2b;font-size:11px;line-height:1.5;margin:0}
+ .g{color:#73bd17}
+
+ /* ---- page header: big logo left, contact right (matches ServiceM8) ---- */
+ .pagehead{width:100%;border-collapse:collapse;margin-bottom:6px}
+ .pagehead td{vertical-align:top}
+ .pagehead .logo img{height:52px;display:block}
+ .pagehead .contact{text-align:right;font-size:8px;line-height:1.6;color:#6b7280;white-space:nowrap}
+
+ /* ---- green ribbon (bleeds to the right page edge) ---- */
+ .ribbonrow{text-align:right;margin:2px 0 4px}
+ .ribbon{display:inline-block;background:#73bd17;color:#fff;font-size:30px;font-weight:700;
+   letter-spacing:1px;padding:9px 18px 9px 44px;margin-right:-13mm;
+   transform:skewX(-12deg)}
+ .ribbon span{display:inline-block;transform:skewX(12deg);padding-right:14px}
+
+ /* ---- 3-column details ---- */
+ .details{width:100%;border-collapse:collapse;margin:18px 0 2px;clear:both}
+ .details td{vertical-align:top;width:33.33%;padding-right:16px;font-size:9.5px;color:#3a3a3a;line-height:1.5}
+ .dh{color:#2b2b2b;font-weight:700;font-size:10.5px;border-bottom:2px solid #73bd17;
+   padding-bottom:4px;margin-bottom:7px}
+ .details .val{white-space:pre-line}
+ .details .row{margin:1px 0}
+ .details .k{color:#8a8a8a}
+
+ .reline{margin:14px 0 2px;font-size:11px;font-weight:700;color:#2b2b2b}
+
+ /* ---- items table ---- */
+ table.items{width:100%;border-collapse:collapse;margin-top:2px}
+ table.items th{color:#1a1a1a;font-size:11px;font-weight:700;text-align:left;
+   border-bottom:1.5px solid #e3e7eb;padding:7px 6px 6px}
+ table.items th.num{text-align:right;white-space:nowrap;width:78px}
+ table.items th.qty{text-align:right;width:62px}
+ table.items td{border-bottom:1px solid #edf0f2;padding:8px 6px;vertical-align:top;font-size:11px}
+ table.items td.num{text-align:right;white-space:nowrap;font-size:10px}
+ table.items td.qty{text-align:right;color:#555;font-size:10px}
+ td .ih{font-weight:700;font-size:10.5px;margin:0 0 2px}
+ td .id{color:#3a3a3a;font-size:9.5px;white-space:pre-line}
+ td .pack{margin:4px 0 0;padding-left:14px;color:#666;font-size:9px}
+ td .pack li{margin:1px 0}
+ tr.sechead td{border-bottom:1.5px solid #e3e7eb;padding-top:15px}
+ tr.sechead .sn{font-weight:700;font-size:11.5px;color:#1f2937}
+ tr.sechead .ss{float:right;font-weight:700;font-size:9.5px}
+ tr.secdesc td{border-bottom:none;color:#555;font-size:11px;padding-top:5px;padding-bottom:2px}
+ tr.subrow td{font-weight:700}
+ tr.bundlerow td{border-bottom:1px solid #edf0f2;padding:8px 6px;vertical-align:top}
+ tr.bundlerow .ss{float:right;font-weight:400;font-size:10px}
+
+ .secimg{width:100%;max-height:190px;object-fit:cover;border-radius:6px;margin:4px 0}
+
+ /* ---- totals ---- */
+ .totwrap{margin-top:10px}
+ table.totals{float:right;width:54%;border-collapse:collapse}
+ table.totals td{padding:5px 8px;font-size:10px}
+ table.totals td.lab{text-align:right;color:#555}
+ table.totals td.amt{text-align:right;white-space:nowrap;width:96px}
+ table.totals tr.bal td{font-weight:700;font-size:12.5px;color:#1f2937;
+   border-top:2px solid #73bd17;padding-top:8px}
+
+ /* ---- proceed + signature ---- */
+ .blk{clear:both}
+ h4.bh{font-size:11.5px;font-weight:700;margin:0 0 5px;color:#1f2937}
+ .proceed{margin-top:18px}
+ .proceed p{margin:0 0 7px;color:#3a3a3a}
+ .sigbox{margin-top:14px;border-top:1px solid #d7dde5;padding-top:12px;font-size:9.5px;color:#444}
+ .sigline{display:inline-block;border-bottom:1px solid #9aa3af;width:230px;height:18px;margin:0 18px 0 6px}
+ .dateline{display:inline-block;border-bottom:1px solid #9aa3af;width:120px;height:18px;margin-left:6px}
+ .acc{margin-top:14px;background:#eaf6ee;border:1px solid #bfe3cd;border-radius:6px;padding:9px 11px;font-size:10px}
+
+ /* ---- accreditations ---- */
+ .accred{margin:20px 0 4px;border-top:1px solid #e3e7eb;padding-top:14px;text-align:center}
+ .accred img{height:28px;margin:0 12px;vertical-align:middle}
+
+ /* ---- terms blocks ---- */
+ .terms{margin-top:6px}
+ .terms .sec{margin-top:13px}
+ .terms h4{font-size:11px;font-weight:700;margin:0 0 4px;color:#1f2937;
+   border-bottom:1px solid #e3e7eb;padding-bottom:3px}
+ .terms p{font-size:9.5px;color:#3a3a3a;margin:0 0 6px;white-space:pre-line}
+ .psched{margin:6px 0 8px;border-top:1px solid #edf0f2}
+ .prow{display:flex;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid #edf0f2;padding:9px 1px}
+ .prow .pbadge{flex:0 0 auto;background:#f2f5f7;color:#8a8a8a;font-size:8px;border-radius:3px;padding:2px 5px;margin-right:10px}
+ .prow .pname{flex:1;font-weight:700;font-size:10px;min-width:120px}
+ .prow .pamt{flex:0 0 auto;font-weight:700;font-size:10px;text-align:right;white-space:nowrap}
+ .prow .pdesc{flex-basis:100%;color:#666;font-size:9px;line-height:1.4;margin:4px 0 0 30px;padding-left:9px;border-left:1.5px solid #d7dbe0}
+ .prow.pgrant .pamt{color:#888}
+ .prow.ptot{background:#f2f5f7;border-bottom:none;border-radius:5px;margin-top:5px;padding:9px 11px}
+</style></head><body>
+
+{% set pd = p.price_display or 'line' %}
+
+<table class="pagehead">
+  <tr>
+    <td class="logo"><img src="logo.png" alt="{{ company.name }}"></td>
+    <td class="contact">
+      {{ company.address_lines[0] }}<br>
+      {{ company.address_lines[1:]|join(' ') }}<br>
+      Tel: {{ company.phone }}<br>
+      Email: {{ company.from_email }}<br>
+      Website: {{ company.web }}<br>
+      VAT Registration number: {{ company.vat_number }}<br>
+      Company registration number: {{ company.company_number }}
+    </td>
+  </tr>
+</table>
+
+<div class="ribbonrow"><span class="ribbon"><span>{% if accepted %}ACCEPTED{% else %}QUOTE{% endif %}</span></span></div>
+
+<table class="details">
+  <tr>
+    <td>
+      <div class="dh">Customer Details</div>
+      <div class="val">{{ p.customer_name }}</div>
+      {% if p.customer_address %}<div class="val" style="margin-top:3px">{{ p.customer_address }}</div>{% endif %}
+      {% if p.customer_email %}<div class="row" style="margin-top:3px">{{ p.customer_email }}</div>{% endif %}
+    </td>
+    <td>
+      <div class="dh">Job Address</div>
+      <div class="val">{{ p.customer_name }}</div>
+      {% set _ja = p.site_address or p.customer_address %}{% if _ja %}<div class="val" style="margin-top:3px">{{ _ja }}</div>{% endif %}
+    </td>
+    <td>
+      <div class="dh">{{ p.title or 'Quote Details' }}</div>
+      <div class="row"><span class="k">Quote date:</span> {{ date }}</div>
+      <div class="row"><span class="k">Quote number:</span> {{ p.quote_ref or p.number }}</div>
+      {% if expiry %}<div class="row"><span class="k">Valid until:</span> {{ expiry }}</div>{% endif %}
+    </td>
+  </tr>
+</table>
+
+<table class="items">
+  {% if pd == 'line' %}<thead><tr>
+    <th></th>
+    <th class="qty">Quantity</th><th class="num">Unit price</th><th class="num">Total Price</th>
+  </tr></thead>{% endif %}
+  <tbody>
+  {% set cols = 4 if pd == 'line' else 1 %}
+  {% macro files(it) %}{% for f in it.files or [] %}{% if f.is_image %}<img src="file://{{ f.stored_path }}" style="max-width:100%;margin:5px 0;border-radius:4px">{% endif %}{% endfor %}{% for f in (it.files or [])|rejectattr('is_image') %}<div class="id" style="color:#888">Attachment: {{ f.filename }} (open your online quote to view)</div>{% endfor %}{% endmacro %}
+  {% for sec in sections if not sec.is_terms %}
+    {% if sec.kind == 'text' %}
+      <tr><td colspan="{{ cols }}"><div class="ih">{{ sec.heading }}</div>{% if sec.description %}<div class="id">{{ sec.description }}</div>{% endif %}</td></tr>
+    {% else %}
+      {% if sec.image_path %}<tr><td colspan="{{ cols }}"><img class="secimg" src="file://{{ sec.image_path }}"></td></tr>{% endif %}
+      {% if sec.bundle %}
+      {# Combine into one line: the customer line is the section description (or the line items if blank) + the section total — never just the section heading. #}
+      <tr class="bundlerow"><td{% if pd != 'line' %} colspan="{{ cols }}"{% endif %}>{% if pd == 'subtotals' %}<span class="ss">£{{ sec.subtotal|money }}</span>{% endif %}{% if sec.heading or sec.description %}{% if sec.heading %}<div class="ih">{{ sec.heading }}</div>{% endif %}{% if sec.description %}<div class="id">{{ sec.description }}</div>{% endif %}{% else %}{% for it in sec['items'] if it.item_type == 'price' and it.customer_visible and (it.heading or it.unit_price) %}<div class="ih">{{ it.heading }}</div>{% if it.description %}<div class="id">{{ it.description }}</div>{% endif %}{% endfor %}{% endif %}</td>{% if pd == 'line' %}<td class="qty"></td><td class="num"></td><td class="num">£{{ sec.subtotal|money }}</td>{% endif %}</tr>
+      {% else %}
+      {% if sec.heading %}<tr class="sechead"><td colspan="{{ cols }}"><span class="sn">{{ sec.heading }}</span></td></tr>{% endif %}
+      {% if sec.description %}<tr class="secdesc"><td colspan="{{ cols }}">{{ sec.description }}</td></tr>{% endif %}
+        {% for it in sec['items'] %}
+          {% if it.item_type == 'price' %}
+            <tr>
+              <td><div class="ih">{{ it.heading }}</div>{% if it.description %}<div class="id">{{ it.description }}</div>{% endif %}{% if it.components %}<ul class="pack">{% for cmp in it.components %}<li>{{ cmp.heading }}{% if cmp.qty and cmp.qty != 1 %} &times; {{ cmp.qty|qty }}{% endif %}</li>{% endfor %}</ul>{% endif %}{{ files(it) }}</td>
+              {% if pd == 'line' %}
+              <td class="qty">{{ it.qty|qty }}</td>
+              <td class="num">£{{ it.unit_price|money }}</td>
+              <td class="num">£{{ (it.unit_price * it.qty * (100 - it.discount) / 100)|money }}</td>
+              {% endif %}
+            </tr>
+          {% elif it.item_type == 'text' %}
+            <tr><td colspan="{{ cols }}">{% if it.heading %}<div class="ih">{{ it.heading }}</div>{% endif %}{% if it.description %}<div class="id">{{ it.description }}</div>{% endif %}{{ files(it) }}</td></tr>
+          {% elif it.item_type == 'subtotal' and pd in ['line','subtotals'] %}
+            <tr class="subrow"><td>{{ it.heading or 'Subtotal' }}</td>{% if pd == 'line' %}<td class="qty"></td><td class="num"></td><td class="num">£{{ subs.get(it.id, 0)|money }}</td>{% endif %}</tr>
+          {% endif %}
+        {% endfor %}
+        {% if pd == 'subtotals' %}<tr class="subrow"><td>{{ sec.heading or 'Section' }} subtotal</td></tr>{% endif %}
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if pd in ['line','subtotals','totals'] %}
+<div class="totwrap">
+<table class="totals">
+  <tr><td class="lab">Sub total (exc VAT)</td><td class="amt">£{{ totals.subtotal|money }}</td></tr>
+  {% if totals.discount_amount %}<tr><td class="lab">Discount {{ '%g'|format(totals.discount_pct|float) }}%</td><td class="amt">&minus;£{{ totals.discount_amount|money }}</td></tr>{% endif %}
+  <tr><td class="lab">Total VAT</td><td class="amt">£{{ totals.vat|money }}</td></tr>
+  <tr><td class="lab">Total inc VAT</td><td class="amt">£{{ totals.total|money }}</td></tr>
+  <tr><td class="lab">Total paid</td><td class="amt">£0.00</td></tr>
+  <tr class="bal"><td class="lab">Balance due</td><td class="amt">£{{ totals.total|money }}</td></tr>
+</table>
+</div>
+{% endif %}
+
+{% if schedule and schedule.rows and pd != 'hidden' %}
+<div class="blk">
+  <h4 class="bh">Payment schedule</h4>
+  <div class="psched">
+    {% for s in schedule.rows %}
+    <div class="prow{% if s.is_grant %} pgrant{% endif %}">
+      <span class="pbadge">{{ loop.index }}/{{ schedule.rows|length }}</span>
+      <span class="pname">{{ s.name }}{% if s.is_grant %} (not payable){% endif %}{% if s.basis %} &middot; {{ s.basis }}{% endif %}</span>
+      <span class="pamt">£{{ s.amount|money }}</span>
+      {% if s.description %}<div class="pdesc">{{ s.description }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="prow ptot"><span class="pname">Total</span><span class="pamt">£{{ schedule.total|money }}</span></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="blk">
+{% if accepted %}
+<div class="acc"><b>&#10003; Accepted</b> by {{ accepted.by }} on {{ v.accepted_at }} (IP {{ accepted.ip }}, {{ accepted.basis }}). This forms a binding agreement on the terms below.</div>
+{% endif %}
+
+<div class="proceed">
+  <h4 class="bh">How to proceed</h4>
+  {% if not accepted %}<p>To accept this quote, click the <b>Accept</b> button on your online quote and we&rsquo;ll be in touch to get you booked in. If you can&rsquo;t see the button, call us on {{ company.phone }}.</p>
+  <p>Prefer paper? Sign and date below and return this to us.</p>
+  <div class="sigbox">Customer signature <span class="sigline"></span> Date <span class="dateline"></span></div>
+  {% else %}<p>Thank you &mdash; this quote has been accepted. We&rsquo;ll be in touch to get you booked in. Any questions, call us on {{ company.phone }}.</p>{% endif %}
+</div>
+
+{% if has_options and not accepted %}<p style="margin-top:10px;color:#444;font-size:9.5px">This quote includes optional items / choices &mdash; the prices above reflect the current selection. You can change your selection on the online quote before accepting.</p>{% endif %}
+
+
+{% set termsecs = sections|selectattr('is_terms')|list %}
+{% if termsecs %}
+<div class="terms">
+  {% for sec in termsecs %}
+  <div class="sec">{% if sec.heading %}<h4>{{ sec.heading }}</h4>{% endif %}{% if sec.description %}<p>{{ sec.description }}</p>{% endif %}{% for f in sec.files or [] %}{% if f.is_image %}<img src="file://{{ f.stored_path }}" style="max-width:100%;margin:5px 0;border-radius:4px">{% endif %}{% endfor %}{% for f in (sec.files or [])|rejectattr('is_image') %}<p style="color:#888">Attachment: {{ f.filename }} (open your online quote to view)</p>{% endfor %}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="accred">
+  <img src="accred_gassafe.jpg" alt="Gas Safe Register">
+  <img src="accred_oftec.jpg" alt="OFTEC">
+  <img src="accred_vaillant.jpg" alt="Vaillant Accredited Installer">
+  <img src="accred_mcs.jpg" alt="MCS Certified">
+  <img src="accred_recc.jpg" alt="RECC">
+  <img src="accred_heatgeek.jpg" alt="Heat Geek Elite">
+</div>
+</div>
+</body></html>

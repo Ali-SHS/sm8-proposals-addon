@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}SHS Quotes{% endblock %}</title>
+<link rel="manifest" href="/app/{{ key }}/manifest.webmanifest">
+<meta name="theme-color" content="#1a7f37">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SHS Quotes">
+<link rel="apple-touch-icon" href="/static/app/icon-192.png">
+<link rel="icon" type="image/png" href="/static/app/icon-192.png">
+<style>
+ :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--brand:#1a7f37;--accent:#0e5a8a;
+   --red:#b42318;--redbg:#fde8e8;--amber:#b45309;--amberbg:#fff8e1;--green:#1b5e20;--greenbg:#e8f5e9;
+   --blue:#0e5a8a;--bluebg:#e7f0f7}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);
+   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5;
+   -webkit-text-size-adjust:100%}
+ a{color:var(--accent)}
+ .topbar{background:#fff;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+ .topbar .inner{max-width:1100px;margin:0 auto;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+ .topbar .tb-logo{height:38px;display:block;flex:0 0 auto}
+ .topbar .tb-right{display:flex;align-items:center;gap:16px;font-size:13px;color:var(--muted)}
+ .nav{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50}
+ .nav .inner{max-width:1100px;margin:0 auto;padding:0 20px;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+ .nav a{padding:13px 16px;text-decoration:none;color:var(--muted);font-weight:600;font-size:14px;border-bottom:2.5px solid transparent}
+ .nav a.active{color:var(--brand);border-bottom-color:var(--brand)}
+ .nav a:hover{color:var(--ink)}
+ .wrap{max-width:1100px;margin:0 auto;padding:0 20px 90px}
+ h1{font-size:23px;margin:22px 0 2px;font-weight:800}
+ .pagesub{color:var(--muted);font-size:13px;margin:0 0 16px}
+ .card{background:#fff;margin:16px 0;border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.05);overflow:hidden}
+ .card .ch{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+ .card .ch h2{font-size:16px;margin:0;font-weight:700}
+ .card .ch .chsub{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+ /* stat tiles */
+ .tiles{display:flex;gap:12px;margin:14px 0;flex-wrap:wrap}
+ .tile{flex:1;min-width:150px;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:12px;border-left:4px solid var(--accent)}
+ .tile .label{font-size:12px;color:var(--muted)}
+ .tile .value{font-size:21px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
+ .tile .note{font-size:12px;color:var(--muted);margin-top:2px}
+ .tile.t-amber{border-left-color:var(--amber)}.tile.t-green{border-left-color:var(--green)}
+ .tile.t-blue{border-left-color:var(--accent)}.tile.t-grey{border-left-color:#9aa1aa}
+ /* pills */
+ .pill{display:inline-block;padding:2px 9px;border-radius:11px;font-size:11.5px;font-weight:700;white-space:nowrap}
+ .pill.green{background:var(--greenbg);color:var(--green)}.pill.amber{background:var(--amberbg);color:var(--amber)}
+ .pill.red{background:var(--redbg);color:var(--red)}.pill.none{background:#f1f2f4;color:var(--muted)}
+ .pill.blue{background:var(--bluebg);color:var(--blue)}
+ .muted{color:var(--muted);font-size:12px}
+ .empty{color:var(--muted);font-size:14px;padding:26px 4px;text-align:center}
+ /* search */
+ .searchbar{position:relative;margin:8px 0 4px}
+ .searchbar input{width:100%;padding:12px 14px 12px 38px;font-size:16px;border:1px solid var(--line);
+   border-radius:11px;background:#fff;outline:none}
+ .searchbar input:focus{border-color:var(--accent)}
+ .searchbar::before{content:"\1F50D";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.6}
+ /* segmented filter */
+ .seg{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 2px}
+ .seg a{padding:7px 13px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600;
+   color:var(--muted);text-decoration:none;background:#fff}
+ .seg a.on{background:var(--brand);border-color:var(--brand);color:#fff}
+ /* list rows (mobile-first) */
+ .rows{display:flex;flex-direction:column}
+ .row{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid #f0f1f3;
+   text-decoration:none;color:inherit}
+ .row:active{background:#fafbfc}
+ .row .main{flex:1;min-width:0}
+ .row .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .row .name{font-weight:700;font-size:15px}
+ .row .sub{color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .row .right{text-align:right;flex:0 0 auto}
+ .row .amt{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+ .row .chev{color:#c2c8d0;font-weight:800;font-size:18px;flex:0 0 auto}
+ .row .qno{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+ .btn{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:10px;
+   padding:9px 14px;font-size:14px;font-weight:700;color:var(--ink);text-decoration:none;cursor:pointer}
+ .btn.brand{background:var(--brand);border-color:var(--brand);color:#fff}
+ /* floating action button */
+ .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;
+   background:var(--brand);color:#fff;border-radius:999px;padding:14px 20px;font-weight:800;font-size:15px;
+   text-decoration:none;box-shadow:0 6px 20px rgba(26,127,55,.35)}
+ @media(max-width:680px){.topbar .inner,.nav .inner,.wrap{padding-left:14px;padding-right:14px}
+   .nav a{padding:12px 13px}.tile{min-width:calc(50% - 6px)}}
+</style></head>
+<body>
+<div class="topbar"><div class="inner">
+  <img class="tb-logo" src="/static/logo.png" alt="{{ company.name }}">
+  <div class="tb-right"><a href="#" onclick="location.reload();return false" title="Refresh" style="font-size:19px;text-decoration:none;color:var(--muted)">&#8635;</a>{% if company.phone %}<span>{{ company.phone }}</span>{% endif %}</div>
+</div></div>
+<nav class="nav"><div class="inner">
+  <a href="/app/{{ key }}/" class="{{ 'active' if nav_active=='quotes' }}">Quotes</a>
+  <a href="/app/{{ key }}/jobs" class="{{ 'active' if nav_active=='jobs' }}">New from job</a>
+</div></nav>
+<main class="wrap">{% block content %}{% endblock %}</main>
+{% block fab %}{% endblock %}
+<script>
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/app/{{ key }}/sw.js').catch(function(){});}
+</script>
+{% block scripts %}{% endblock %}
+</body></html>

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Payment automation — Proposals</title>
+<title>Payment automation — SHS Proposals</title>
 <style>
  :root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--brand:#1a7f37;--accent:#0e5a8a;--warn:#b42318}
  *{box-sizing:border-box}
@@ -38,9 +38,11 @@
  .amt{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
  .muted{color:var(--muted)} .grant{color:var(--muted);font-style:italic}
  .help{font-size:12px;color:var(--muted);margin-top:4px}
-</style></head>
+</style>  <link rel="stylesheet" href="/static/org-mobile.css?v=1">
+</head>
 <body><div class="wrap">
-  <h1>Payment automation</h1>
+  <a href="/sm8/addon?s={{ s_tok }}" style="font-size:13px;color:var(--accent);text-decoration:none">← All proposals</a>
+  <h1 style="margin-top:6px">Payment automation</h1>
   <p class="lead">Control how staged payments are requested for accepted quotes. Deposits on
      acceptance are handled on the acceptance page; the stages below are the later payments.</p>
 
@@ -49,7 +51,7 @@
 
   {% if not stripe_ok %}
   <div class="notice"><b>Online card payments are off.</b> Add your Stripe key to
-     <code>/etc/proposals.env</code> and restart the app to enable links (see
+     <code>/etc/shs-proposals.env</code> and restart the app to enable links (see
      <code>DEPOSITS_STRIPE.md</code>). Until then nothing can be charged.</div>
   {% elif test_mode %}
   <div class="notice"><b>Stripe TEST mode</b> — no real money will be taken.</div>
@@ -78,7 +80,7 @@
     <h2>Accepted quotes &amp; stages</h2>
     {% if not quotes %}<p class="muted">No accepted quotes yet.</p>{% endif %}
     {% for q in quotes %}
-      <div class="q">Quote #{{ q.number }} · {{ q.customer }}{% if q.job %} · job {{ q.job }}{% endif %}</div>
+      <div class="q">Quote #{{ q.quote_ref or q.number }} · {{ q.customer }}{% if q.job %} · job {{ q.job }}{% endif %}</div>
       <table>
         <thead><tr><th>Stage</th><th>Amount</th><th>Trigger</th><th>Auto</th><th>Status</th><th></th></tr></thead>
         <tbody>

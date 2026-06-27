@@ -44,8 +44,9 @@ _env.filters['qty'] = _qty
 
 def render_pdf(data, totals, chosen_ids, accepted_meta=None, schedule=None):
     """Return PDF bytes for the (accepted) proposal — customer view, no margins."""
-    tpl = _env.get_template('pdf.html')
     import models
+    _design = models.get_org_setting('quote_design', 'sm8')
+    tpl = _env.get_template('pdf_sm8.html' if _design == 'sm8' else 'pdf.html')
     chosen = set(chosen_ids)
     sections = []
     for sec in data.get('sections', []):
@@ -94,6 +95,7 @@ def pdf_filename(proposal, suffix='ACCEPTED'):
     cust = (proposal.get('customer_name') or 'Customer').replace('/', '-')
     title = (proposal.get('title') or 'Quote').replace('/', '-')
     safe = lambda s: ''.join(ch for ch in s if ch.isalnum() or ch in ' -_').strip()
-    import datetime
-    d = datetime.date.today().isoformat()
-    return f"Quote-{proposal['number']}-{safe(cust)[:30]}-{safe(title)[:40]}-{suffix}-{d}.pdf"
+    ref = proposal.get('quote_ref') or proposal['number']
+    # the name already starts with "Quote", so only tag non-quote variants (ACCEPTED)
+    tag = '' if (suffix or '').upper() in ('', 'QUOTE') else f' - {suffix}'
+    return f"Quote {ref} - {safe(cust)[:40]} - {safe(title)[:50]}{tag}.pdf"
